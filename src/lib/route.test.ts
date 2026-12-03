@@ -5,10 +5,13 @@ it('parses hashes, unknown goes home', () => {
   expect(parseRoute('#/nope')).toEqual({ name: 'home' })
   expect(parseRoute('#/library/manga/wishlist')).toEqual({ name: 'library', kind: 'manga', view: 'wishlist' })
   expect(parseRoute('#/library/comic/shelf')).toEqual({ name: 'home' })
+  expect(parseRoute('#/library/game/shelf')).toEqual({ name: 'library', kind: 'game', view: 'shelf' })
+  expect(parseRoute('#/library/vinyl/wishlist')).toEqual({ name: 'library', kind: 'vinyl', view: 'wishlist' })
 })
 
 it('href round-trips every valid hash', () => {
-  for (const x of ['#/', '#/wishlist', '#/library/book/shelf', '#/library/book/wishlist', '#/library/manga/shelf', '#/library/manga/wishlist', '#/library/stats'])
+  for (const x of ['#/', '#/wishlist', '#/library/book/shelf', '#/library/book/wishlist', '#/library/manga/shelf', '#/library/manga/wishlist',
+    '#/library/game/shelf', '#/library/game/wishlist', '#/library/vinyl/shelf', '#/library/vinyl/wishlist', '#/library/stats'])
     expect(href(parseRoute(x))).toBe(x)
 })
 

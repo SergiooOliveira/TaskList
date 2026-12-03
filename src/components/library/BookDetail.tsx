@@ -4,6 +4,7 @@ import { openRead, type Read } from '../../lib/reads'
 import { href, type Route } from '../../lib/route'
 import { Cover, ReadAction, readStatus } from './BookRow'
 import { roman } from './SeriesPanel'
+import { KINDS, kindOf } from './kinds'
 
 // Fallback when there is no layout to measure (jsdom): a long text or many lines counts as clamped.
 const looksLong = (s: string) => s.length > 150 || s.split('\n').length > 4
@@ -33,11 +34,21 @@ export default function BookDetail({ item, reads, back, onSeries, onChange, onEr
   const status = readStatus(reads)
   const line = !item.bought ? 'On your wishlist' : openRead(reads) ? `Reading ${status}` : status[0].toUpperCase() + status.slice(1)
   const rating = item.rating ?? 0
-  const rows: [string, React.ReactNode][] = [
+  const k = KINDS[kindOf(item.collection)]
+  const stars = <div className="stars" role="img" aria-label={rating ? `Rated ${rating} out of 5` : 'Not rated yet'}>
+    {'★'.repeat(rating)}<span className="dim">{'★'.repeat(5 - rating)}</span>
+  </div>
+  // The genre list screen is books & manga only, so other kinds show plain pills.
+  const genre = (g: string) => k.reading ? <a key={g} href={href({ name: 'genre', genre: g })}>{g}</a> : <span key={g}>{g}</span>
+  const rows: [string, React.ReactNode][] = k.reading ? [
     ['Pages', item.pages ? num.format(item.pages) : null],
-    ['Genres', item.genres?.length ? <span className="pills">{item.genres.map((g) => <a key={g} href={href({ name: 'genre', genre: g })}>{g}</a>)}</span> : null],
+    ['Genres', item.genres?.length ? <span className="pills">{item.genres.map(genre)}</span> : null],
     ['Language', item.language],
     ['Form', item.form],
+  ] : [
+    [k.form, item.form],
+    ['Genres', item.genres?.length ? <span className="pills">{item.genres.map(genre)}</span> : null],
+    ['Rating', item.rating ? stars : null],
   ]
   return (
     <article className="detail">
@@ -50,7 +61,7 @@ export default function BookDetail({ item, reads, back, onSeries, onChange, onEr
       <header>
         <h1>{item.title}</h1>
         {item.author && <div className="by">{item.author}</div>}
-        {item.series && (
+        {k.reading && item.series && (
           <button type="button" className="series-link" onClick={onSeries}>
             {item.series}{n != null && ` · ${item.collection === 'manga' ? n : roman(n)}`} <span aria-hidden="true">›</span>
           </button>
@@ -65,15 +76,13 @@ export default function BookDetail({ item, reads, back, onSeries, onChange, onEr
           </div>
         )}
       </div>
-      <div className="read-card">
+      {k.reading && <div className="read-card">
         <div>
           <div className="state">{line}</div>
-          {item.bought && <div className="stars" role="img" aria-label={rating ? `Rated ${rating} out of 5` : 'Not rated yet'}>
-            {'★'.repeat(rating)}<span className="dim">{'★'.repeat(5 - rating)}</span>
-          </div>}
+          {item.bought && stars}
         </div>
         {item.bought && <ReadAction item={item} reads={reads} onChange={onChange} onError={onError} stars={false} />}
-      </div>
+      </div>}
       <dl>
         {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k.toUpperCase()}</dt><dd>{v}</dd></div>)}
       </dl>

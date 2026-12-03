@@ -5,7 +5,8 @@ import { goBack, href, type Route } from '../../lib/route'
 import BookDetail from './BookDetail'
 import BookForm from './BookForm'
 import SeriesPanel from './SeriesPanel'
-import { HiganbanaArt, NightshadeArt } from './themes'
+import { KindArt } from './themes'
+import { KINDS, kindOf } from './kinds'
 import { useLibraryData } from './useLibraryData'
 import { LoadError, Skeleton } from '../LoadState'
 
@@ -16,7 +17,7 @@ export default function ItemPage({ id, edit }: { id: string; edit: boolean }) {
   const [adding, setAdding] = useState<Partial<Item> | null>(null) // "+ Add a book" from the series panel
   useEffect(() => { window.scrollTo(0, 0) }, [id, edit, adding])
   const item = data?.items.find((i) => i.id === id)
-  const kind = item?.collection === 'manga' ? 'manga' : 'book'
+  const kind = kindOf(item?.collection)
   const mine = data?.items.filter((i) => i.collection === kind) ?? []
   const readsOf = (i: Item) => data?.reads.filter((r) => r.item_id === i.id) ?? []
   const self: Route = { name: 'item', id, edit: false }
@@ -25,8 +26,8 @@ export default function ItemPage({ id, edit }: { id: string; edit: boolean }) {
   const form = !!item && (edit || !!adding)
 
   return (
-    <div className={`library ${kind === 'book' ? 'theme-nightshade' : 'theme-higanbana'}`}>
-      {form ? <div className="lib-art" aria-hidden="true" /> : kind === 'book' ? <NightshadeArt /> : <HiganbanaArt />}
+    <div className={`library ${KINDS[kind].theme} kind-${kind}`}>
+      {form ? <div className="lib-art" aria-hidden="true" /> : <KindArt kind={kind} />}
       {error && <p role="alert">{error}</p>}
       {failed ? (
         <LoadError what="this book" error={failed} onRetry={load} />

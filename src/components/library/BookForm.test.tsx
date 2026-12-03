@@ -228,3 +228,17 @@ test('the shop link is saved normalized; a bad one shows the link error', async 
   await waitFor(() => expect(onSaved).toHaveBeenCalled())
   expect(items.updateItem).toHaveBeenCalledWith('b1', expect.objectContaining({ url: 'https://bertrand.pt/livro/x' }))
 })
+
+test('vinyl form says Artist and Format, suggests formats, and has no Find details or reading fields', async () => {
+  setup({ collection: 'vinyl', forms: ['LP'] })
+  expect(screen.getByRole('form', { name: 'Add record' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Find details' })).toBeNull()
+  for (const gone of ['Author', 'Series', 'Pages', 'Language']) expect(screen.queryByLabelText(gone)).toBeNull()
+  type('Title', 'Blue')
+  type('Artist', 'Joni Mitchell')
+  type('Format', '2×LP')
+  const list = document.getElementById(screen.getByLabelText('Format').getAttribute('list')!)!
+  expect([...list.querySelectorAll('option')].map((o) => o.value)).toEqual(['LP', '2×LP', '7″', '10″', '12″ single'])
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(items.addItem).toHaveBeenCalledWith(expect.objectContaining({ title: 'Blue', author: 'Joni Mitchell', form: '2×LP', collection: 'vinyl' })))
+})

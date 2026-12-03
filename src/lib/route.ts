@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-export type Kind = 'book' | 'manga'
+export type Kind = 'book' | 'manga' | 'game' | 'vinyl'
+const KINDS: string[] = ['book', 'manga', 'game', 'vinyl']
 export type Route =
   | { name: 'home' }
   | { name: 'wishlist' }
@@ -13,8 +14,8 @@ export function parseRoute(hash: string): Route {
   const p = hash.replace(/^#\/?/, '').split('/')
   if (p[0] === 'wishlist' && p.length === 1) return { name: 'wishlist' }
   if (p[0] === 'library' && p[1] === 'stats' && p.length === 2) return { name: 'stats' }
-  if (p[0] === 'library' && p.length === 3 && (p[1] === 'book' || p[1] === 'manga') && (p[2] === 'shelf' || p[2] === 'wishlist'))
-    return { name: 'library', kind: p[1], view: p[2] }
+  if (p[0] === 'library' && p.length === 3 && KINDS.includes(p[1]) && (p[2] === 'shelf' || p[2] === 'wishlist'))
+    return { name: 'library', kind: p[1] as Kind, view: p[2] }
   try {
     if (p[0] === 'item' && p[1] && (p.length === 2 || (p.length === 3 && p[2] === 'edit')))
       return { name: 'item', id: decodeURIComponent(p[1]), edit: p.length === 3 }

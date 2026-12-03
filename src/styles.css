@@ -123,11 +123,20 @@ a { color: var(--accent); }
   --serif: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif; --lede-size: 16px; --lede-style: normal; --chip-size: 13px; --name-size: 18px; --name-weight: 700;
   --tab-font: Cinzel, Georgia, serif;
 }
+.theme-plain {
+  --bg:#0A0A0A; --fg:#FFFFFF; --muted:#A3A3A3; --accent:#FFFFFF; --line:#3A3A3A; --rule:#222222; --hl:#FFFFFF; --chip-on:#FFFFFF;
+  --title-font: var(--display); --title-size: 40px; --title-weight: 500;
+  --serif: var(--display); --lede-size: 16px; --lede-style: normal; --chip-size: 13px; --name-size: 17px; --name-weight: 500;
+  --tab-font: var(--display);
+}
+/* Vinyl sleeves are square */
+.kind-vinyl :is(.book .cover, .detail .hero .cover, .bookform .cover-preview) { height: auto; aspect-ratio: 1; }
 .library { --ink: var(--bg); --hi: var(--line); color: var(--fg); display: flex; flex-direction: column; gap: 16px; padding: 44px 4px 8px; font-size: 14px; }
 .library a { color: var(--accent); text-decoration: none; }
 /* The page behind a long library screen (and its overscroll) matches the theme, not the app's green */
 body:has(.theme-nightshade) { background: #08070A; }
 body:has(.theme-higanbana) { background: #0A0809; }
+body:has(.theme-plain) { background: #0A0A0A; }
 .lib-art { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: var(--bg); }
 .lib-art svg { position: absolute; }
 .lib-art .kanji { position: absolute; right: 10px; top: 56%; writing-mode: vertical-rl; font: 13px var(--serif); letter-spacing: .5em; color: var(--accent); opacity: .55; }
@@ -266,15 +275,15 @@ body:has(.theme-higanbana) { background: #0A0809; }
 .detail .summary button { align-self: start; padding: 0; background: none; border-radius: 0; color: var(--accent); font-size: 12px; text-decoration: underline; }
 .read-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 80%, #1A1620); }
 .read-card .state { font-size: 13px; color: var(--accent); }
-.read-card .stars { color: var(--accent); letter-spacing: 2px; margin-top: 2px; }
-.read-card .stars .dim { color: var(--line); }
+.read-card .stars, .detail dd .stars { color: var(--accent); letter-spacing: 2px; margin-top: 2px; }
+.read-card .stars .dim, .detail dd .stars .dim { color: var(--line); }
 .read-card .act { padding: 8px 14px; border: 1px solid var(--accent); background: none; color: var(--accent); font-size: 13px; border-radius: 999px; }
 .detail dl { margin: 0; display: grid; grid-template-columns: 96px 1fr; row-gap: 10px; column-gap: 12px; font-size: 14px; }
 .detail dl > div { display: contents; }
 .detail dt { font: 11px var(--tab-font); letter-spacing: .14em; color: var(--muted); padding-top: 2px; }
 .detail dd { margin: 0; min-width: 0; }
 .detail .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.library .pills a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; color: var(--chip-on); }
+.library .pills :is(a, span) { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; color: var(--chip-on); }
 .library .detail .shop { align-self: start; display: flex; align-items: center; gap: 4px; min-height: 44px; color: var(--muted); font-size: 13px; letter-spacing: .04em; text-decoration: underline; text-underline-offset: 3px; }
 .detail .gone { margin: 0; font: italic 18px var(--serif); color: var(--muted); }
 

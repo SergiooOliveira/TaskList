@@ -184,3 +184,38 @@ it('tapping a manga shelf row opens its volumes, each linking to details', async
   fireEvent.click(await screen.findByRole('button', { name: /Demon Slayer/ }))
   expect(screen.getByRole('link', { name: 'Demon Slayer 2' })).toHaveAttribute('href', '#/item/ds2')
 })
+
+describe('games', () => {
+  const games = [
+    book('zel', 'Zelda: Tears of the Kingdom', { collection: 'game', author: 'Nintendo', form: 'Switch', rating: 5 }),
+    book('ast', 'Astro Bot', { collection: 'game', author: 'Team Asobi', form: 'PS5' }),
+    book('hk', 'Hollow Knight: Silksong', { collection: 'game', author: 'Team Cherry', form: 'PC', bought: false, price_cents: 1999 }),
+  ]
+  beforeEach(() => { vi.mocked(items.listItems).mockResolvedValue([...fixture, ...games]); vi.mocked(reads.listReads).mockResolvedValue([]) })
+
+  it('shelf shows owned games A–Z with studio · platform and no reading actions', async () => {
+    const { container } = render(<Library kind="game" view="shelf" />)
+    expect(await screen.findByRole('heading', { name: 'Games' })).toBeInTheDocument()
+    expect(container.querySelector('.lede')).toHaveTextContent('2 games on your shelf.')
+    expect([...container.querySelectorAll('.book .title')].map((t) => t.textContent)).toEqual(['Astro Bot', 'Zelda: Tears of the Kingdom'])
+    expect(row('Astro Bot')).toHaveTextContent('Team Asobi · PS5')
+    expect(screen.queryByRole('button', { name: /Start|Finished|Read again/ })).toBeNull()
+    expect(screen.queryByText('READING NOW')).toBeNull()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Reading and spending' })).toBeNull()
+    expect(within(screen.getByRole('group', { name: 'Platform' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'PC', 'PS5', 'Switch'])
+    expect(screen.getByRole('link', { name: 'Wishlist · 1' })).toHaveAttribute('href', '#/library/game/wishlist')
+  })
+
+  it('adding from the games wishlist saves a wanted game', async () => {
+    vi.mocked(items.addItem).mockResolvedValue(book('new', 'Hades II', { collection: 'game' }))
+    render(<Library kind="game" view="wishlist" />)
+    expect(await screen.findByText('Hollow Knight: Silksong')).toBeInTheDocument()
+    expect(row('Hollow Knight: Silksong')).toHaveTextContent('Team Cherry · PC')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a game' }))
+    expect(screen.getByRole('button', { name: 'I want it' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hades II' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(items.addItem).toHaveBeenCalledWith(expect.objectContaining({ title: 'Hades II', collection: 'game', bought: false })))
+  })
+})

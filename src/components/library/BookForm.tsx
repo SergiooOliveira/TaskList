@@ -8,6 +8,8 @@ import { todayISO, updateRead, type Read } from '../../lib/reads'
 import TypePicker from '../TypePicker'
 import { errorText, failText } from '../../lib/errorText'
 import { toast } from '../Toast'
+import type { Kind } from '../../lib/route'
+import { KINDS } from './kinds'
 
 const LINK_ERR = 'Use a http or https link'
 const text = (v: unknown) => (v == null ? '' : String(v))
@@ -19,7 +21,7 @@ const latestRead = (rs: Read[]) => [...rs].sort((a, b) => Number(!b.finished_on 
 
 type Props = {
   initial: Partial<Item>
-  collection: 'book' | 'manga'
+  collection: Kind
   forms: string[]
   reads?: Read[] // the book's reads; the latest one's dates are editable
   onSaved: (deleted: boolean) => void // the caller reloads
@@ -27,6 +29,7 @@ type Props = {
 }
 
 export default function BookForm({ initial, collection, forms, reads = [], onSaved, onCancel }: Props) {
+  const k = KINDS[collection]
   const latest = latestRead(reads)
   const [v, setV] = useState({
     title: text(initial.title), author: text(initial.author), series: text(initial.series), number: text(initial.series_number),
@@ -107,7 +110,11 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
       {err(k)}
     </div>
   )
-  const name = initial.id ? 'Edit book' : 'Add book'
+  const name = `${initial.id ? 'Edit' : 'Add'} ${k.thing}`
+  // Games and vinyl: free text with suggestions (what's used plus common ones).
+  const suggestions = [...forms, ...k.suggest.filter((x) => !forms.some((f) => f.toLowerCase() === x.toLowerCase()))]
+  const formField = k.reading ? <TypePicker label="Form" value={v.form} onChange={set('form')} types={forms} />
+    : <>{field('form', k.form, { list: 'form-suggestions', autoComplete: 'off' })}<datalist id="form-suggestions">{suggestions.map((f) => <option key={f} value={f} />)}</datalist></>
 
   return (
     <form className="form bookform" aria-label={name} onSubmit={submit} noValidate>
@@ -120,23 +127,24 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
         {v.cover.trim() ? <img className="cover-preview" src={v.cover.trim()} alt="Cover preview" /> : <span className="cover-preview" aria-hidden="true" />}
         <div className="edit-title">
           {field('title', 'Title')}
-          <button type="button" className="ghost" disabled={!buildQuery(fields) || finding} aria-busy={finding || undefined} onClick={find}>
+          {/* Find details is Google Books: books & manga only. Other kinds get their own lookup here later. */}
+          {k.reading && <button type="button" className="ghost" disabled={!buildQuery(fields) || finding} aria-busy={finding || undefined} onClick={find}>
             {finding ? 'Searching…' : 'Find details'}
-          </button>
+          </button>}
         </div>
       </div>
-      {found && <BookMatches found={found} onPick={pick} />}
+      {k.reading && found && <BookMatches found={found} onPick={pick} />}
       <section>
-        <h2>BOOK</h2>
-        {field('author', 'Author')}
-        <div className="pair narrow">{field('series', 'Series')}{field('number', 'Number', { inputMode: 'numeric' })}</div>
+        <h2>{k.reading ? 'BOOK' : k.thing.toUpperCase()}</h2>
+        {field('author', k.author)}
+        {k.reading && <div className="pair narrow">{field('series', 'Series')}{field('number', 'Number', { inputMode: 'numeric' })}</div>}
         <label>Summary<textarea rows={4} value={v.summary} onChange={(e) => set('summary')(e.target.value)} /></label>
       </section>
       <section>
         <h2>DETAILS</h2>
-        <div className="pair"><TypePicker label="Form" value={v.form} onChange={set('form')} types={forms} />{field('pages', 'Pages', { inputMode: 'numeric' })}</div>
+        <div className="pair">{formField}{k.reading ? field('pages', 'Pages', { inputMode: 'numeric' }) : field('cover', 'Cover URL', { inputMode: 'url' })}</div>
         {field('genres', 'Genres')}
-        <div className="pair">{field('language', 'Language')}{field('cover', 'Cover URL', { inputMode: 'url' })}</div>
+        {k.reading && <div className="pair">{field('language', 'Language')}{field('cover', 'Cover URL', { inputMode: 'url' })}</div>}
       </section>
       <section>
         <h2>MY COPY</h2>
@@ -158,12 +166,12 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
       {failure && <p role="alert">{failure}</p>}
       {initial.id && (confirming ? (
         <div className="row confirm">
-          <span>Delete this book?</span>
+          <span>Delete this {k.thing}?</span>
           <button type="button" className="danger" disabled={!!saving} aria-busy={saving === 'delete' || undefined}
             onClick={() => run(() => deleteItem(initial.id!), true)}>{saving === 'delete' ? 'Deleting…' : 'Yes'}</button>
           <button type="button" onClick={() => setConfirming(false)}>No</button>
         </div>
-      ) : <button type="button" className="danger" onClick={() => setConfirming(true)}>Delete this book</button>)}
+      ) : <button type="button" className="danger" onClick={() => setConfirming(true)}>Delete this {k.thing}</button>)}
     </form>
   )
 }

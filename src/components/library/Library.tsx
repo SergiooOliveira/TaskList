@@ -6,9 +6,10 @@ import { href, type Kind } from '../../lib/route'
 import BookForm from './BookForm'
 import SeriesPanel from './SeriesPanel'
 import VolumePanel from './VolumePanel'
-import BookRow, { SeriesRow, WantedBookRow } from './BookRow'
+import BookRow, { PlainRow, SeriesRow, WantedBookRow, madeBy } from './BookRow'
 import { MangaShelfRow, MangaWishCard, sumCents } from './MangaRow'
-import { HiganbanaArt, NightshadeArt } from './themes'
+import { KindArt } from './themes'
+import { KINDS } from './kinds'
 import { useLibraryData } from './useLibraryData'
 import { LoadError, Skeleton } from '../LoadState'
 import { toast } from '../Toast'
@@ -18,6 +19,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 export default function Library({ kind, view }: { kind: Kind; view: View }) {
   const { data, failed, error, load, fail, saveRead, saveItems } = useLibraryData()
+  const k = KINDS[kind]
   const [form, setForm] = useState<string | null>(null)
   const [editing, setEditing] = useState<Partial<Item> | null>(null) // new-book BookForm initial values
   const [panel, setPanel] = useState<{ kind: 'series' | 'manga' | 'volumes'; name: string } | null>(null)
@@ -42,11 +44,12 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
 
   const hl = (s: string) => <span className="hl">{s}</span>
   const lede = !data ? <Skeleton line />
-    : view === 'wishlist' ? <>{hl(plural(wanted.length, kind === 'book' ? 'book' : 'volume'))} wanted, about {hl(formatEuro(sumCents(wanted)))}.</>
+    : view === 'wishlist' ? <>{hl(plural(wanted.length, k.noun))} wanted, about {hl(formatEuro(sumCents(wanted)))}.</>
+    : !k.reading ? <>{hl(plural(owned.length, k.noun))} on your shelf.</>
     : kind === 'book' ? <>{hl(plural(owned.length, 'book'))} on your shelf, {hl(String(owned.filter((i) => readState(readsOf(i)) === 'reading').length))} being read.</>
     : <>{hl(plural(owned.length, 'volume'))} from {hl(String(groupManga(mine, reads).filter((s) => s.owned.length).length))} series on your shelf.</>
 
-  const theme = `library ${kind === 'book' ? 'theme-nightshade' : 'theme-higanbana'}`
+  const theme = `library ${k.theme} kind-${kind}`
   // Adding a book takes over the screen; the shelf (and any open panel) comes back on Cancel or Save.
   if (editing) return (
     <div className={theme}>
@@ -57,25 +60,25 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
 
   return (
     <div className={theme}>
-      {kind === 'book' ? <NightshadeArt /> : <HiganbanaArt />}
+      <KindArt kind={kind} />
       <header className="lib-head">
         <div>
           <a className="back" href={href({ name: 'home' })}>‹ Collections</a>
-          <h1>Library</h1>
+          <h1>{k.title}</h1>
         </div>
         <div className="lib-actions">
-          <a className="icon" href={href({ name: 'stats' })} aria-label="Reading and spending">
+          {k.reading && <a className="icon" href={href({ name: 'stats' })} aria-label="Reading and spending">
             <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 17V9M8 17V4M13 17v-6M18 17V7" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
-          </a>
-          <button className="icon" aria-label={kind === 'book' ? 'Add a book' : 'Add a manga'} onClick={() => setEditing({})}>+</button>
+          </a>}
+          <button className="icon" aria-label={kind === 'manga' ? 'Add a manga' : `Add a ${k.thing}`} onClick={() => setEditing(view === 'wishlist' ? { bought: false } : {})}>+</button>
         </div>
       </header>
       <p className="lede">{lede}</p>
-      <div role="tablist" aria-label="Kind" className="lib-tabs">
-        {(['book', 'manga'] as const).map((k) => (
-          <a key={k} role="tab" aria-selected={k === kind} href={href({ name: 'library', kind: k, view })}>{k === 'book' ? 'BOOKS' : 'MANGA'}</a>
+      {k.reading && <div role="tablist" aria-label="Kind" className="lib-tabs">
+        {(['book', 'manga'] as const).map((t) => (
+          <a key={t} role="tab" aria-selected={t === kind} href={href({ name: 'library', kind: t, view })}>{t === 'book' ? 'BOOKS' : 'MANGA'}</a>
         ))}
-      </div>
+      </div>}
       <div className="lib-bar">
         <div role="group" aria-label="Show" className="lib-switch">
           {(['shelf', 'wishlist'] as const).map((v) => (
@@ -84,8 +87,8 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
             </a>
           ))}
         </div>
-        {allForms.length > 0 && (
-          <div role="group" aria-label="Form" className="lib-chips">
+        {k.chips && allForms.length > 0 && (
+          <div role="group" aria-label={k.form} className="lib-chips">
             {[null, ...allForms].map((f) => (
               <button key={f ?? ''} aria-pressed={active === f} onClick={() => setForm(f)}>{f ?? 'All'}</button>
             ))}
@@ -102,6 +105,7 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
             {shown.filter((i) => !i.bought).map((i) => <WantedBookRow key={i.id} item={i} busy={buying === i.id} onBought={buy} />)}
             <p className="foot">{wanted.length ? 'Tick Bought and the book moves to your shelf.' : 'Nothing wanted yet.'}</p>
           </>}
+          {!k.reading && <PlainList items={shown} view={view} buying={buying} onBought={buy} />}
           {kind === 'manga' && <MangaList series={groupManga(shown, reads)} view={view} onChoose={(name) => setPanel({ kind: 'volumes', name })} onOpen={(name) => setPanel({ kind: 'manga', name })} />}
         </div>
       )}
@@ -142,5 +146,15 @@ function MangaList({ series, view, onChoose, onOpen }: { series: ReturnType<type
   return <>
     {list.map((s) => (shelf ? <MangaShelfRow key={s.name} s={s} onOpen={() => onOpen(s.name)} /> : <MangaWishCard key={s.name} s={s} onChoose={() => onChoose(s.name)} />))}
     <p className="foot">{list.length === 0 ? (shelf ? 'Nothing on your shelf yet.' : 'Nothing wanted yet.') : shelf ? '' : 'Bought volumes move to your shelf.'}</p>
+  </>
+}
+
+// Games and vinyl: owned A–Z on the shelf; the wishlist ticks Bought like books.
+function PlainList({ items, view, buying, onBought }: { items: Item[]; view: View; buying: string | null; onBought: (i: Item) => void }) {
+  const list = items.filter((i) => i.bought === (view === 'shelf')).sort((a, b) => a.title.localeCompare(b.title))
+  return <>
+    {list.map((i) => view === 'shelf' ? <PlainRow key={i.id} item={i} />
+      : <WantedBookRow key={i.id} item={i} sub={madeBy(i)} busy={buying === i.id} onBought={onBought} />)}
+    <p className="foot">{view === 'shelf' ? (list.length ? '' : 'Nothing on your shelf yet.') : list.length ? 'Tick Bought and it moves to your shelf.' : 'Nothing wanted yet.'}</p>
   </>
 }

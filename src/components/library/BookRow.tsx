@@ -74,13 +74,28 @@ export default function BookRow({ item, reads, onChange, onError }: ReadProps) {
   )
 }
 
-export function WantedBookRow({ item, onBought, busy = false }: { item: Item; onBought: (i: Item) => void; busy?: boolean }) {
+// Games and vinyl: "Studio · Platform" / "Artist · Format".
+export const madeBy = (i: Item) => [i.author, i.form].filter(Boolean).join(' · ')
+
+// An owned game or record: no reading state, just its stars when rated.
+export function PlainRow({ item }: { item: Item }) {
+  return (
+    <div className="book">
+      <Cover item={item} />
+      <div className="body"><Title item={item} /><div className="sub">{madeBy(item)}</div></div>
+      {item.rating ? <span className="stars" role="img" aria-label={`Rated ${item.rating} out of 5`}>{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</span> : null}
+    </div>
+  )
+}
+
+export function WantedBookRow({ item, onBought, busy = false, sub = [item.author, seriesLabel(item)].filter(Boolean).join(' · ') }:
+  { item: Item; onBought: (i: Item) => void; busy?: boolean; sub?: string }) {
   return (
     <div className="book wanted">
       <Cover item={item} />
       <div className="body">
         <Title item={item} />
-        <div className="sub">{[item.author, seriesLabel(item)].filter(Boolean).join(' · ')}</div>
+        <div className="sub">{sub}</div>
         <div className="meta">
           {item.price_cents !== null && <span className="price">{formatEuro(item.price_cents)}</span>}
           {item.store && <span className="store">{item.store}</span>}
