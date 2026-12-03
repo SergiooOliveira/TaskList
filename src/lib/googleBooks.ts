@@ -66,7 +66,7 @@ export function mergeCandidates(cs: Candidate[]): Candidate[] {
     if (i < 0) { out.push({ ...c }); continue }
     const o = out[i]
     out[i] = { title: o.title || c.title, authors: o.authors.length ? o.authors : c.authors, pages: o.pages ?? c.pages, language: o.language ?? c.language,
-      cover: o.cover ?? c.cover, year: o.year ?? c.year, summary: longer(o.summary, c.summary), isbn: o.isbn ?? c.isbn }
+      cover: o.cover ?? c.cover, year: o.year ?? c.year, summary: longer(o.summary, c.summary), isbn: o.isbn ?? c.isbn, form: o.form ?? c.form }
   }
   // Open Library's ISBN cover 404s (default=false) when it has none; BookMatches then shows "No cover".
   return out.map((c) => c.cover || !c.isbn ? c : { ...c, cover: `https://covers.openlibrary.org/b/isbn/${c.isbn}-M.jpg?default=false` })

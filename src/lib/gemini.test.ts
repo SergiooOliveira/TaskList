@@ -1,4 +1,5 @@
-import { askAI, buildPrompt, parseAnswer } from './gemini'
+import { askAI, buildPrompt, findAll, parseAnswer } from './gemini'
+import * as gb from './googleBooks'
 
 const answer = (text: string) => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) }) as Response
 const fenced = (x: unknown) => `Here you go:\n\`\`\`json\n${JSON.stringify(x)}\n\`\`\``
@@ -52,4 +53,16 @@ test('a book ISBN known to Google Books is verified and its real data wins', asy
     { title: 'Lendários', pages: 480, cover: 'https://books.test/c.jpg', summary: 'Resumo.', isbn: '9789722512345', ai: true, verified: true },
     { title: 'Made up', verified: false },
   ])
+})
+
+test('findAll: databases and AI together, the same book merged, top 5; an AI failure is silent', async () => {
+  const real = (title: string): gb.Candidate => ({ title, authors: ['Tracy Deonn'], pages: 480, language: 'Portuguese', cover: 'https://c/x.jpg', year: '2021', summary: null, isbn: null })
+  vi.spyOn(gb, 'findDetails').mockResolvedValue([real('Lendários'), real('Sangrentos'), real('A'), real('B')])
+  const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(fenced([{ title: 'Lendários', authors: ['Tracy Deonn'], summary: 'Resumo longo.' }, { title: 'Encantados', authors: ['Tracy Deonn'] }])))
+  const r = await findAll(book) as gb.Candidate[]
+  expect(r).toHaveLength(5)
+  expect(r.find((c) => c.title === 'Lendários')).toMatchObject({ pages: 480, summary: 'Resumo longo.' }) // one entry, real data + AI summary
+  expect(r.map((c) => c.title)).toContain('Encantados')
+  f.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) } as Response)
+  expect(await findAll(book)).toHaveLength(4)
 })

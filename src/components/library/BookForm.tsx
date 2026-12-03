@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addItem, deleteItem, updateItem, type Item, type NewItem } from '../../lib/items'
-import { findDetails, buildQuery, type Candidate, type LookupError } from '../../lib/googleBooks'
-import { askAI } from '../../lib/gemini'
+import { buildQuery, type Candidate, type LookupError } from '../../lib/googleBooks'
+import { findAll } from '../../lib/gemini'
 import BookMatches from './BookMatches'
 import { parsePrice } from '../../lib/price'
 import { normalizeUrl } from '../../lib/url'
@@ -43,16 +43,16 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
   const [found, setFound] = useState<{ ai: boolean; r: Candidate[] | LookupError } | null>(null)
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState<false | 'save' | 'delete'>(false)
-  const [finding, setFinding] = useState<false | 'find' | 'ai'>(false)
+  const [finding, setFinding] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [failure, setFailure] = useState('')
   const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }))
 
   const fields = { title: v.title, author: v.author, series: v.series, number: v.number, language: v.language }
-  const lookup = (ai: boolean) => {
-    setFinding(ai ? 'ai' : 'find')
-    const p = ai ? askAI({ ...fields, kind: collection, form: v.form }) : findDetails(fields)
-    p.then((r) => { setFinding(false); setFound({ ai, r }) }, () => setFinding(false))
+  const lookup = () => {
+    setFinding(true)
+    findAll({ ...fields, kind: collection, form: v.form })
+      .then((r) => { setFinding(false); setFound({ ai: !k.reading, r }) }, () => setFinding(false))
   }
   const pick = (c: Candidate) => {
     setV((o) => ({ ...o, title: c.title || o.title, author: c.authors.join(', ') || o.author,
@@ -129,13 +129,10 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
         {v.cover.trim() ? <img className="cover-preview" src={v.cover.trim()} alt="Cover preview" /> : <span className="cover-preview" aria-hidden="true" />}
         <div className="edit-title">
           {field('title', 'Title')}
-          {/* Find details is Google Books + Open Library: books & manga only. Ask AI (Gemini) covers every kind. */}
+          {/* Find details: Google Books + Open Library + the AI for books & manga; the AI alone for games & vinyl. */}
           <div className="row">
-            {k.reading && <button type="button" className="ghost" disabled={!buildQuery(fields) || !!finding} aria-busy={finding === 'find' || undefined} onClick={() => lookup(false)}>
-              {finding === 'find' ? 'Searching…' : 'Find details'}
-            </button>}
-            <button type="button" className="ghost" disabled={!(v.title.trim() || v.series.trim()) || !!finding} aria-busy={finding === 'ai' || undefined} onClick={() => lookup(true)}>
-              {finding === 'ai' ? 'Asking AI…' : 'Ask AI'}
+            <button type="button" className="ghost" disabled={!(k.reading ? buildQuery(fields) : v.title.trim()) || finding} aria-busy={finding || undefined} onClick={lookup}>
+              {finding ? 'Searching…' : 'Find details'}
             </button>
           </div>
         </div>

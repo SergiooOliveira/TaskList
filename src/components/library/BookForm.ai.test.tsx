@@ -12,15 +12,15 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
 
-test('vinyl gets Ask AI instead of Find details; an unverified AI match is tagged and fills the fields', async () => {
+test('vinyl: Find details asks the AI; an unverified AI match is tagged and fills the fields', async () => {
   let done!: (r: gb.Candidate[]) => void
-  const ask = vi.spyOn(gemini, 'askAI').mockReturnValue(new Promise((r) => { done = r }))
+  const find = vi.spyOn(gemini, 'findAll').mockReturnValue(new Promise((r) => { done = r }))
   setup({ collection: 'vinyl', forms: ['LP'] })
-  expect(screen.queryByRole('button', { name: 'Find details' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull()
   type('Title', 'Blue')
-  fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
-  expect(screen.getByRole('button', { name: 'Asking AI…' })).toHaveAttribute('aria-busy', 'true')
-  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ kind: 'vinyl', title: 'Blue' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Find details' }))
+  expect(screen.getByRole('button', { name: 'Searching…' })).toHaveAttribute('aria-busy', 'true')
+  expect(find).toHaveBeenCalledWith(expect.objectContaining({ kind: 'vinyl', title: 'Blue' }))
   done([{ ...cand, title: 'Blue', authors: ['Joni Mitchell'], pages: null, language: null, form: '2×LP', summary: 'Folk.', ai: true, verified: false }])
   const match = await screen.findByRole('button', { name: /Blue/ })
   expect(match).toHaveTextContent('AI unverified — check before saving')
@@ -30,15 +30,19 @@ test('vinyl gets Ask AI instead of Find details; an unverified AI match is tagge
   expect(screen.getByLabelText('Summary')).toHaveValue('Folk.')
 })
 
-test('a verified AI match has the AI tag without the warning; an AI failure shows its reason', async () => {
-  const ask = vi.spyOn(gemini, 'askAI').mockResolvedValue([{ ...cand, ai: true, verified: true }])
+test('book: one Find details for databases + AI; a verified AI match has no warning; a vinyl AI failure shows its reason', async () => {
+  const find = vi.spyOn(gemini, 'findAll').mockResolvedValue([{ ...cand, ai: true, verified: true }])
   setup()
   type('Title', 'Lend')
-  fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Find details' }))
+  expect(find).toHaveBeenCalledWith(expect.objectContaining({ kind: 'book', title: 'Lend' }))
   const match = await screen.findByRole('button', { name: /Lendários/ })
   expect(match).toHaveTextContent('AI')
   expect(match).not.toHaveTextContent('unverified')
-  ask.mockResolvedValue({ ok: false, reason: 'Too many AI requests — wait a minute' })
-  fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
+  cleanup()
+  find.mockResolvedValue({ ok: false, reason: 'Too many AI requests — wait a minute' })
+  setup({ collection: 'vinyl', forms: ['LP'] })
+  type('Title', 'Blue')
+  fireEvent.click(screen.getByRole('button', { name: 'Find details' }))
   expect(await screen.findByText('Too many AI requests — wait a minute. Fill in the details yourself.')).toBeInTheDocument()
 })

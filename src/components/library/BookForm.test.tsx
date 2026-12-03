@@ -229,10 +229,9 @@ test('the shop link is saved normalized; a bad one shows the link error', async 
   expect(items.updateItem).toHaveBeenCalledWith('b1', expect.objectContaining({ url: 'https://bertrand.pt/livro/x' }))
 })
 
-test('vinyl form says Artist and Format, suggests formats, and has no Find details or reading fields', async () => {
+test('vinyl form says Artist and Format, suggests formats, and has no reading fields', async () => {
   setup({ collection: 'vinyl', forms: ['LP'] })
   expect(screen.getByRole('form', { name: 'Add record' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Find details' })).toBeNull()
   for (const gone of ['Author', 'Series', 'Pages', 'Language']) expect(screen.queryByLabelText(gone)).toBeNull()
   type('Title', 'Blue')
   type('Artist', 'Joni Mitchell')

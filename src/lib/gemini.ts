@@ -1,4 +1,4 @@
-import { isIsbn, mergeCandidates, searchBooks, type Candidate, type LookupError } from './googleBooks'
+import { findDetails, isIsbn, mergeCandidates, rankCandidates, searchBooks, type Candidate, type LookupError } from './googleBooks'
 import { searchOpenLibrary } from './openLibrary'
 import { errorText } from './errorText'
 import { supabase } from './supabase'
@@ -10,7 +10,7 @@ export type AskFields = { kind: 'book' | 'manga' | 'game' | 'vinyl'; title: stri
 const line = (label: string, v?: string) => (v?.trim() ? `${label}: ${v.trim()}\n` : '')
 
 export function buildPrompt(f: AskFields): string {
-  const rules = 'Use null for anything you did not find. Never invent ISBNs or URLs. Reply with ONLY a JSON array (at most 3 objects) in a ```json fence, nothing else.'
+  const rules = 'Use null for anything you did not find. Never invent ISBNs or URLs. Reply with ONLY a JSON array (at most 5 objects) in a ```json fence, nothing else.'
   if (f.kind === 'game') return `Find this video game:\n${line('Title', f.title)}${line('Studio', f.author)}${line('Platform', f.form)}\n`
     + `Return objects with: title, studio, platform, year, summary (2–3 sentences), cover (direct image URL, only if you saw it on a page).\n${rules}`
   if (f.kind === 'vinyl') return `Find this vinyl record:\n${line('Title', f.title)}${line('Artist', f.author)}${line('Format', f.form)}\n`
@@ -75,6 +75,15 @@ export async function askAI(f: AskFields): Promise<Candidate[] | LookupError> {
   if (!res.ok) return { ok: false, reason: `AI lookup failed (${res.status})${body?.error?.message ? `: ${body.error.message}` : ''}` }
   const items = parseAnswer(body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')
   if (!items) return { ok: false, reason: UNREADABLE }
-  const cs = items.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').map(toCandidate).filter((c) => c.title).slice(0, 3)
+  const cs = items.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').map(toCandidate).filter((c) => c.title).slice(0, 5)
   return f.kind === 'book' || f.kind === 'manga' ? Promise.all(cs.map(verify)) : cs
+}
+
+// Find details: the book databases (books/manga) and the AI together, top 5. An AI failure stays silent when a database answered.
+export async function findAll(f: AskFields): Promise<Candidate[] | LookupError> {
+  if (f.kind === 'game' || f.kind === 'vinyl') return askAI(f)
+  const [d, a] = await Promise.all([findDetails(f), askAI(f)])
+  if (!Array.isArray(d) && !Array.isArray(a)) return d
+  // Databases first, so their real data wins wherever an AI answer is the same book.
+  return rankCandidates(mergeCandidates([...(Array.isArray(d) ? d : []), ...(Array.isArray(a) ? a : [])]), f).slice(0, 5)
 }
