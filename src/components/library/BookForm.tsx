@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addItem, deleteItem, updateItem, type Item, type NewItem } from '../../lib/items'
-import { buildQuery, type Candidate, type LookupError } from '../../lib/googleBooks'
-import { findAll } from '../../lib/gemini'
+import { buildQuery, type Candidate } from '../../lib/googleBooks'
+import { findAll, type Found } from '../../lib/gemini'
 import BookMatches from './BookMatches'
 import { parsePrice } from '../../lib/price'
 import { normalizeUrl } from '../../lib/url'
@@ -41,7 +41,7 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
   })
   const [rating, setRating] = useState(initial.rating ?? 0)
   const [own, setOwn] = useState(initial.bought ?? true)
-  const [found, setFound] = useState<{ ai: boolean; r: Candidate[] | LookupError } | null>(null)
+  const [found, setFound] = useState<{ ai: boolean } & Found | null>(null)
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState<false | 'save' | 'delete'>(false)
   const [finding, setFinding] = useState(false)
@@ -56,7 +56,7 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
       .sort((a, b) => (a.series_number ?? 0) - (b.series_number ?? 0)).slice(0, 5)
       .map((i) => `${i.series_number != null ? `#${i.series_number} ` : ''}"${i.title}"${i.language ? ` (${i.language})` : ''}`)
     findAll({ ...fields, kind: collection, form: v.form, known })
-      .then((r) => { setFinding(false); setFound({ ai: !k.reading, r }) }, () => setFinding(false))
+      .then((r) => { setFinding(false); setFound({ ai: !k.reading, ...r }) }, () => setFinding(false))
   }
   const pick = (c: Candidate) => {
     setV((o) => ({ ...o, title: c.title || o.title, author: c.authors.join(', ') || o.author,
@@ -141,7 +141,7 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
           </div>
         </div>
       </div>
-      {found && <BookMatches found={found.r} ai={found.ai} onPick={pick} />}
+      {found && <BookMatches found={found.found} ai={found.ai} aiError={found.aiError} onPick={pick} />}
       <section>
         <h2>{k.reading ? 'BOOK' : k.thing.toUpperCase()}</h2>
         {field('author', k.author)}

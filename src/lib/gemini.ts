@@ -17,7 +17,7 @@ export function buildPrompt(f: AskFields): string {
   const head = series && n ? `Find ${what} number ${n} of the series "${series}"${f.author.trim() ? ` by ${f.author.trim()}` : ''}.\n${line('Title (may be partial)', f.title)}`
     : `Find this ${what}:\n${line('Title', f.title)}${line('Author', f.author)}${line('Series', series)}${line('Number', n)}`
   // The language and the user's other volumes pin the edition: same translation, same publisher, same naming.
-  const edition = lang ? `It must be the ${lang} edition${/^portug/i.test(lang) ? ' published in Portugal (not Brazil) when one exists' : ''}: `
+  const edition = lang ? `It must be the ${lang} edition${/^portug/i.test(lang) && !f.known?.length ? ' published in Portugal (not Brazil) when one exists' : ''}: `
     + `give the title exactly as printed on that edition, not the original title or another translation. Results in other languages are wrong.\n` : ''
   const known = f.known?.length ? `The user already has these books of the series, in the edition to match:\n${f.known.map((k) => `- ${k}\n`).join('')}` : ''
   return head + edition + known + '\n'
@@ -84,11 +84,14 @@ export async function askAI(f: AskFields): Promise<Candidate[] | LookupError> {
   return f.kind === 'book' || f.kind === 'manga' ? Promise.all(cs.map(verify)) : cs
 }
 
-// Find details: the book databases (books/manga) and the AI together, top 5. An AI failure stays silent when a database answered.
-export async function findAll(f: AskFields): Promise<Candidate[] | LookupError> {
-  if (f.kind === 'vinyl') return askAI(f)
+// Find details: the book databases (books/manga) and the AI together, top 5. When a database answered, an AI failure
+// comes back as a side note instead of hiding the results.
+export type Found = { found: Candidate[] | LookupError; aiError?: string }
+export async function findAll(f: AskFields): Promise<Found> {
+  if (f.kind === 'vinyl') return { found: await askAI(f) }
   const [d, a] = await Promise.all([findDetails(f), askAI(f)])
-  if (!Array.isArray(d) && !Array.isArray(a)) return d
+  if (!Array.isArray(d) && !Array.isArray(a)) return { found: d, aiError: a.reason }
   // Databases first, so their real data wins wherever an AI answer is the same book.
-  return rankCandidates(mergeCandidates([...(Array.isArray(d) ? d : []), ...(Array.isArray(a) ? a : [])]), f).slice(0, 5)
+  const found = rankCandidates(mergeCandidates([...(Array.isArray(d) ? d : []), ...(Array.isArray(a) ? a : [])]), f).slice(0, 5)
+  return { found, aiError: Array.isArray(a) ? (a.length ? undefined : 'the AI found nothing') : a.reason }
 }

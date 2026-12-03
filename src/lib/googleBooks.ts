@@ -40,6 +40,8 @@ export type SearchFields = { title: string; author?: string; series?: string; nu
 const GENERIC = /^(vol(ume)?\.?|tomo|livro|book|n\.?º?)\s*[\divxlc]+$/i
 const quoted = (s: string) => `"${s.replace(/"/g, '').trim()}"`
 
+export const firstAuthor = (a = '') => a.split(',')[0].trim()
+
 export function buildQuery({ title, author = '', series = '', number = '' }: SearchFields): string | null {
   const t = title.trim()
   if (isIsbn(t)) return `isbn:${t.replace(/[\s-]/g, '')}`
@@ -47,7 +49,8 @@ export function buildQuery({ title, author = '', series = '', number = '' }: Sea
     ? [series.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim(), number.trim()].filter(Boolean).join(' ')
     : `intitle:${quoted(t)}`
   if (!main) return null
-  return author.trim() ? `${main} inauthor:${quoted(author)}` : main
+  const first = firstAuthor(author) // "J. K. Rowling, Lia Wyler": the translator only muddies the search
+  return first ? `${main} inauthor:${quoted(first)}` : main
 }
 
 const words = (...xs: string[]) => xs.map((x) => x.replace(/[^\p{L}\p{N}\s]/gu, ' ')).join(' ').replace(/\s+/g, ' ').trim()
@@ -72,10 +75,10 @@ export function mergeCandidates(cs: Candidate[]): Candidate[] {
   return out.map((c) => c.cover || !c.isbn ? c : { ...c, cover: `https://covers.openlibrary.org/b/isbn/${c.isbn}-M.jpg?default=false` })
 }
 
-// Best first (stable): has a title > language matches > has a cover > author matches > has a summary.
-export function rankCandidates(cs: Candidate[], { author = '', language = '' }: SearchFields): Candidate[] {
-  const a = norm(author), l = norm(language)
-  const score = (c: Candidate) => [!!c.title, !!l && norm(c.language ?? '') === l, !!c.cover, !!a && norm(c.authors.join(' ')).includes(a), !!c.summary]
+// Best first (stable): has a title > names the series > language matches > has a cover > author matches > has a summary.
+export function rankCandidates(cs: Candidate[], { author = '', language = '', series = '' }: SearchFields): Candidate[] {
+  const a = norm(firstAuthor(author)), l = norm(language), s = norm(series)
+  const score = (c: Candidate) => [!!c.title, !!s && norm(c.title).includes(s), !!l && norm(c.language ?? '') === l, !!c.cover, !!a && norm(c.authors.join(' ')).includes(a), !!c.summary]
   return [...cs].sort((x, y) => {
     const [sx, sy] = [score(x), score(y)]
     const i = sx.findIndex((v, k) => v !== sy[k])
@@ -87,7 +90,7 @@ export function rankCandidates(cs: Candidate[], { author = '', language = '' }: 
 export async function findDetails(f: SearchFields): Promise<Candidate[] | LookupError> {
   const q = buildQuery(f)
   if (!q) return []
-  const t = f.title.trim(), author = f.author?.trim() ?? '', series = f.series?.trim() ?? '', number = f.number?.trim() ?? ''
+  const t = f.title.trim(), author = firstAuthor(f.author), series = f.series?.trim() ?? '', number = f.number?.trim() ?? ''
   let reqs: Promise<Candidate[] | LookupError>[]
   if (isIsbn(t)) reqs = [searchBooks(q), searchOpenLibrary({ isbn: t.replace(/[\s-]/g, '') })]
   else {

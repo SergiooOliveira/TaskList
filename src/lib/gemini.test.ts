@@ -55,16 +55,18 @@ test('a book ISBN known to Google Books is verified and its real data wins', asy
   ])
 })
 
-test('findAll: databases and AI together, the same book merged, top 5; an AI failure is silent', async () => {
+test('findAll: databases and AI together, the same book merged, top 5; an AI failure is a side note', async () => {
   const real = (title: string): gb.Candidate => ({ title, authors: ['Tracy Deonn'], pages: 480, language: 'Portuguese', cover: 'https://c/x.jpg', year: '2021', summary: null, isbn: null })
   vi.spyOn(gb, 'findDetails').mockResolvedValue([real('Lendários'), real('Sangrentos'), real('A'), real('B')])
   const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(fenced([{ title: 'Lendários', authors: ['Tracy Deonn'], summary: 'Resumo longo.' }, { title: 'Encantados', authors: ['Tracy Deonn'] }])))
-  const r = await findAll(book) as gb.Candidate[]
+  const r = (await findAll(book)).found as gb.Candidate[]
   expect(r).toHaveLength(5)
   expect(r.find((c) => c.title === 'Lendários')).toMatchObject({ pages: 480, summary: 'Resumo longo.' }) // one entry, real data + AI summary
   expect(r.map((c) => c.title)).toContain('Encantados')
   f.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) } as Response)
-  expect(await findAll(book)).toHaveLength(4)
+  const after = await findAll(book)
+  expect(after.found).toHaveLength(4)
+  expect(after.aiError).toBe("AI lookup isn't set up yet (deploy the ask-ai function)")
 })
 
 test('series + number: asks for that volume in that edition, lists the user\'s other volumes, drops a wrong volume', async () => {
@@ -72,7 +74,8 @@ test('series + number: asks for that volume in that edition, lists the user\'s o
     known: ['#1 "Harry Potter e a Pedra Filosofal" (Portuguese)'] }
   const p = buildPrompt(f)
   expect(p).toContain('book number 4 of the series "Harry Potter" by J. K. Rowling')
-  expect(p).toContain('Portuguese edition published in Portugal')
+  expect(p).toContain('It must be the Portuguese edition: ') // known volumes pin the edition, so no Portugal-vs-Brazil guess
+  expect(buildPrompt({ ...f, known: [] })).toContain('Portuguese edition published in Portugal')
   expect(p).toContain('- #1 "Harry Potter e a Pedra Filosofal" (Portuguese)')
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(fenced([
     { title: 'Harry Potter e o Prisioneiro de Azkaban', authors: ['J. K. Rowling'], series_number: 3 },

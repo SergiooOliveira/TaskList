@@ -157,3 +157,10 @@ test('Google refusing still shows Open Library; both failing is an error with th
   route(() => refused, () => { throw new Error('offline') })
   expect(await findDetails({ title: 'Lendários' })).toEqual({ ok: false, reason: '403: blocked; network error' })
 })
+
+test('queries use the first author only; titles naming the series rank first', async () => {
+  expect(buildQuery({ title: '', author: 'J. K. Rowling, Lia Wyler', series: 'Harry Potter', number: '6' })).toBe('Harry Potter 6 inauthor:"J. K. Rowling"')
+  const c = (title: string, cover: string | null): Candidate => ({ title, authors: [], pages: null, language: null, cover, year: null, summary: null, isbn: null })
+  expect(rankCandidates([c('Literatura e interartes', 'x'), c('Harry Potter e o Enigma do Príncipe', null)], { title: '', series: 'Harry Potter' }).map((x) => x.title))
+    .toEqual(['Harry Potter e o Enigma do Príncipe', 'Literatura e interartes'])
+})

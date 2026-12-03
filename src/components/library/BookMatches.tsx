@@ -2,12 +2,14 @@ import { useState } from 'react'
 import type { Candidate, LookupError } from '../../lib/googleBooks'
 
 // Search results under the title: a reason on failure, a hint when empty, else tappable matches with thumbnails.
-export default function BookMatches({ found, ai = false, onPick }: { found: Candidate[] | LookupError; ai?: boolean; onPick: (c: Candidate) => void }) {
+export default function BookMatches({ found, ai = false, aiError, onPick }: { found: Candidate[] | LookupError; ai?: boolean; aiError?: string; onPick: (c: Candidate) => void }) {
   const [broken, setBroken] = useState<Set<string>>(new Set()) // cover URLs that failed to load: shown as "No cover", never picked
-  if ('ok' in found) return <p>{ai ? found.reason.replace(/\.$/, '') : `Couldn't reach the book search (${found.reason})`}. Fill in the details yourself.</p>
-  if (found.length === 0) return <p>No matches. Fill in the details yourself.</p>
+  const note = aiError && <p className="ai-note">AI: {aiError.replace(/\.$/, '')}.</p> // so a silent AI failure is visible
+  if ('ok' in found) return <>{note}<p>{ai ? found.reason.replace(/\.$/, '') : `Couldn't reach the book search (${found.reason})`}. Fill in the details yourself.</p></>
+  if (found.length === 0) return <>{note}<p>No matches. Fill in the details yourself.</p></>
   const cover = (c: Candidate) => c.cover && !broken.has(c.cover) ? c.cover : null
-  return (
+  return (<>
+    {note}
     <ul className="candidates" aria-label="Matches">
       {found.map((c, i) => (
         <li key={i}><button type="button" onClick={() => onPick({ ...c, cover: cover(c) })}>
@@ -17,5 +19,5 @@ export default function BookMatches({ found, ai = false, onPick }: { found: Cand
         </button></li>
       ))}
     </ul>
-  )
+  </>)
 }
