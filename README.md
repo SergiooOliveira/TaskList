@@ -30,6 +30,16 @@ npm test
 3. Settings > Secrets and variables > Actions > Variables: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (both are public by design).
 4. Push to `main`; the workflow tests, builds and deploys. Then open the URL on your phone and choose Add to Home Screen.
 
+**AI lookup (optional)**
+
+An **Ask AI** button (books, manga, games, vinyl) asks Gemini, with Google Search, for the details. It is hidden until the key is set.
+1. Create a free API key at https://aistudio.google.com (Get API key).
+2. Google Cloud Console > APIs & Services > Credentials > that key > Application restrictions: **Websites**, add `https://sergioooliveira.github.io/*` and `http://localhost:*`. Save. (The key ships in the app like the Google Books key; this restriction is what protects it.)
+3. GitHub: Settings > Secrets and variables > Actions > Variables: add `VITE_GEMINI_KEY`. For local use, put it in `.env`.
+4. Push to `main` (or re-run the deploy workflow).
+
+Free tier: about 15 requests a minute and a daily cap on searches; Google may use free-tier prompts to improve its products. AI results are tagged "AI"; a book whose ISBN Google Books or Open Library confirms is verified, everything else says "unverified — check before saving".
+
 **Notion import (one time)**
 1. Optional, for covers: create a public Storage bucket `covers` and upload the images from the Notion export zip.
 2. Generate the SQL: `node scripts/notion-import.mjs path/to/Library_all.csv [https://<project>.supabase.co/storage/v1/object/public/covers/] > import.sql` (the URL argument is only for covers).

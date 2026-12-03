@@ -1,5 +1,16 @@
 # Finding books the search can't find: your options
 
+## Chosen: Gemini free tier (AI Studio)
+
+Option 3 is built, but with Google's Gemini instead of Claude, because it has a free tier with Google Search built in.
+
+- **How it works:** an **Ask AI** button in the add/edit form (next to Find details for books and manga; the only lookup for games and vinyl). It sends title, author/studio/artist, series, number, language and form to `gemini-flash-latest` with Google Search grounding and asks for up to 3 matches as JSON.
+- **Checking:** for books and manga, an ISBN the AI gives is looked up in Google Books and Open Library. If either knows it, their real title, pages and cover are used and the match is verified. Anything else (and every game or record) is tagged "AI · unverified — check before saving".
+- **Setup:** a free key from aistudio.google.com, stored as the GitHub variable `VITE_GEMINI_KEY` and shipped in the app like the Google Books key. It is protected by a website (HTTP referrer) restriction set in Google Cloud Console, not by a server. See the README, "AI lookup (optional)". No key: no button.
+- **Limits:** about 15 requests a minute (the app says "Too many AI requests — wait a minute"); a daily cap on grounded (search) requests; prompts on the free tier may be used by Google to improve its products, so don't type anything private into the form. A referrer restriction stops other sites, not a determined person copying the key into a script; worst case they use up your free quota (no bill, as there is no billing account).
+
+The options below were the original comparison and are kept for reference.
+
 The problem: Google Books doesn't know some books, especially Portuguese editions. When it does find them, the data is often split across results: one has the cover, another has the title.
 
 Tonight's build already does option 1. The other options can be added on top of it, so you don't have to pick just one.

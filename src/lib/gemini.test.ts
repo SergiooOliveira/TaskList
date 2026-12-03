@@ -1,0 +1,53 @@
+import { askAI, buildPrompt, parseAnswer } from './gemini'
+
+const answer = (text: string) => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) }) as Response
+const fenced = (x: unknown) => `Here you go:\n\`\`\`json\n${JSON.stringify(x)}\n\`\`\``
+const book = { kind: 'book' as const, title: 'Lendários', author: 'Tracy Deonn', language: 'Portuguese' }
+
+beforeEach(() => vi.stubEnv('VITE_GEMINI_KEY', 'g-1'))
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
+
+test('parses a fenced JSON answer and posts a grounded request', async () => {
+  const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(fenced([{ title: 'Blue', artist: 'Joni Mitchell', format: 'LP', year: 1971, summary: 'Folk.', cover: null }])))
+  const r = await askAI({ kind: 'vinyl', title: 'Blue', author: '' })
+  expect(r).toEqual([{ title: 'Blue', authors: ['Joni Mitchell'], pages: null, language: null, cover: null, year: '1971', summary: 'Folk.', isbn: null, form: 'LP', ai: true, verified: false }])
+  const [url, init] = f.mock.calls[0]
+  expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=g-1')
+  expect(JSON.parse(String(init!.body))).toMatchObject({ tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } })
+})
+
+test('prompt asks for the language and forbids invented ISBNs', () => {
+  const p = buildPrompt(book)
+  expect(p).toContain('Prefer the edition in Portuguese')
+  expect(p).toContain('Never invent ISBNs or URLs')
+  expect(buildPrompt({ kind: 'game', title: 'Hades', author: '' })).toContain('studio, platform')
+  expect(parseAnswer('no json here')).toBeNull()
+})
+
+test('an unreadable answer, a 429, a 403 and no key each give a readable reason', async () => {
+  const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer('Sorry, I could not find it [maybe'))
+  expect(await askAI(book)).toEqual({ ok: false, reason: "The AI's answer couldn't be read" })
+  f.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) } as Response)
+  expect(await askAI(book)).toEqual({ ok: false, reason: 'Too many AI requests — wait a minute' })
+  f.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: { message: 'Requests from referer are blocked.' } }) } as Response)
+  expect(await askAI(book)).toEqual({ ok: false, reason: 'AI lookup failed (403): Requests from referer are blocked.' })
+  vi.stubEnv('VITE_GEMINI_KEY', '')
+  expect(await askAI(book)).toEqual({ ok: false, reason: "AI lookup isn't set up (VITE_GEMINI_KEY)" })
+})
+
+test('a book ISBN known to Google Books is verified and its real data wins', async () => {
+  const ai = [{ title: 'Lendarios', authors: ['Tracy Deonn'], pages: 999, language: 'Portuguese', isbn: '9789722512345', summary: 'Resumo.', cover: null },
+    { title: 'Made up', authors: ['X'], isbn: '9780000000002' }]
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (u) => {
+    const s = String(u)
+    if (s.includes('generativelanguage')) return answer(fenced(ai))
+    if (s.includes('googleapis.com/books') && s.includes('9789722512345'))
+      return { ok: true, json: async () => ({ items: [{ volumeInfo: { title: 'Lendários', authors: ['Tracy Deonn'], pageCount: 480, imageLinks: { thumbnail: 'https://books.test/c.jpg' } } }] }) } as Response
+    return { ok: true, json: async () => ({}) } as Response
+  })
+  const r = await askAI(book)
+  expect(r).toMatchObject([
+    { title: 'Lendários', pages: 480, cover: 'https://books.test/c.jpg', summary: 'Resumo.', isbn: '9789722512345', ai: true, verified: true },
+    { title: 'Made up', verified: false },
+  ])
+})

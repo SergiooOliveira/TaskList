@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addItem, deleteItem, updateItem, type Item, type NewItem } from '../../lib/items'
 import { findDetails, buildQuery, type Candidate, type LookupError } from '../../lib/googleBooks'
+import { askAI } from '../../lib/gemini'
 import BookMatches from './BookMatches'
 import { parsePrice } from '../../lib/price'
 import { normalizeUrl } from '../../lib/url'
@@ -39,22 +40,24 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
   })
   const [rating, setRating] = useState(initial.rating ?? 0)
   const [own, setOwn] = useState(initial.bought ?? true)
-  const [found, setFound] = useState<Candidate[] | LookupError | null>(null)
+  const [found, setFound] = useState<{ ai: boolean; r: Candidate[] | LookupError } | null>(null)
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState<false | 'save' | 'delete'>(false)
-  const [finding, setFinding] = useState(false)
+  const [finding, setFinding] = useState<false | 'find' | 'ai'>(false)
   const [confirming, setConfirming] = useState(false)
   const [failure, setFailure] = useState('')
   const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }))
 
   const fields = { title: v.title, author: v.author, series: v.series, number: v.number, language: v.language }
-  const find = () => {
-    setFinding(true)
-    findDetails(fields).then((r) => { setFinding(false); setFound(r) }, () => setFinding(false))
+  const lookup = (ai: boolean) => {
+    setFinding(ai ? 'ai' : 'find')
+    const p = ai ? askAI({ ...fields, kind: collection, form: v.form }) : findDetails(fields)
+    p.then((r) => { setFinding(false); setFound({ ai, r }) }, () => setFinding(false))
   }
+  const hasAI = !!import.meta.env.VITE_GEMINI_KEY // no key: no button
   const pick = (c: Candidate) => {
     setV((o) => ({ ...o, title: c.title || o.title, author: c.authors.join(', ') || o.author,
-      pages: c.pages != null ? String(c.pages) : o.pages, language: c.language ?? o.language, cover: c.cover ?? o.cover,
+      pages: c.pages != null ? String(c.pages) : o.pages, language: c.language ?? o.language, cover: c.cover ?? o.cover, form: c.form ?? o.form,
       summary: o.summary.trim() ? o.summary : c.summary ?? '' })) // never overwrite a summary the user already has
     setFound(null)
   }
@@ -127,13 +130,18 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
         {v.cover.trim() ? <img className="cover-preview" src={v.cover.trim()} alt="Cover preview" /> : <span className="cover-preview" aria-hidden="true" />}
         <div className="edit-title">
           {field('title', 'Title')}
-          {/* Find details is Google Books: books & manga only. Other kinds get their own lookup here later. */}
-          {k.reading && <button type="button" className="ghost" disabled={!buildQuery(fields) || finding} aria-busy={finding || undefined} onClick={find}>
-            {finding ? 'Searching…' : 'Find details'}
-          </button>}
+          {/* Find details is Google Books + Open Library: books & manga only. Ask AI (Gemini) covers every kind. */}
+          {(k.reading || hasAI) && <div className="row">
+            {k.reading && <button type="button" className="ghost" disabled={!buildQuery(fields) || !!finding} aria-busy={finding === 'find' || undefined} onClick={() => lookup(false)}>
+              {finding === 'find' ? 'Searching…' : 'Find details'}
+            </button>}
+            {hasAI && <button type="button" className="ghost" disabled={!(v.title.trim() || v.series.trim()) || !!finding} aria-busy={finding === 'ai' || undefined} onClick={() => lookup(true)}>
+              {finding === 'ai' ? 'Asking AI…' : 'Ask AI'}
+            </button>}
+          </div>}
         </div>
       </div>
-      {k.reading && found && <BookMatches found={found} onPick={pick} />}
+      {found && <BookMatches found={found.r} ai={found.ai} onPick={pick} />}
       <section>
         <h2>{k.reading ? 'BOOK' : k.thing.toUpperCase()}</h2>
         {field('author', k.author)}
