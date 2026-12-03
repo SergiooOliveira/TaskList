@@ -49,10 +49,11 @@ describe('SeriesPanel', () => {
     expect(items.updateItem).toHaveBeenCalledWith('ii', { bought: true, bought_on: today })
   })
 
-  it('opening a book from the panel closes the panel', () => {
+  it('opening a book from the panel closes the panel', async () => {
     const p = setup()
     fireEvent.click(screen.getByRole('link', { name: 'Lendários' }))
     expect(p.onClose).toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r)) // the link's hashchange fires later; let it land here, not in a later test's sheet
   })
 
   it('closes on the close button', () => {
