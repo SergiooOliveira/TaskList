@@ -23,7 +23,7 @@ test('prompt asks for the language and forbids invented ISBNs', () => {
   const p = buildPrompt(book)
   expect(p).toContain('Prefer the edition in Portuguese')
   expect(p).toContain('Never invent ISBNs or URLs')
-  expect(buildPrompt({ kind: 'game', title: 'Hades', author: '' })).toContain('studio, platform')
+  expect(buildPrompt({ kind: 'vinyl', title: 'Blue', author: '' })).toContain('artist, format')
   expect(parseAnswer('no json here')).toBeNull()
 })
 

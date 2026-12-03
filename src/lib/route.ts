@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-export type Kind = 'book' | 'manga' | 'game' | 'vinyl'
-const KINDS: string[] = ['book', 'manga', 'game', 'vinyl']
+export type Kind = 'book' | 'manga' | 'vinyl'
+const KINDS: string[] = ['book', 'manga', 'vinyl']
 export type Route =
   | { name: 'home' }
   | { name: 'wishlist' }

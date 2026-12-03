@@ -74,10 +74,10 @@ export default function BookRow({ item, reads, onChange, onError }: ReadProps) {
   )
 }
 
-// Games and vinyl: "Studio · Platform" / "Artist · Format".
+// Vinyl: "Artist · Format".
 export const madeBy = (i: Item) => [i.author, i.form].filter(Boolean).join(' · ')
 
-// An owned game or record: no reading state, just its stars when rated.
+// An owned record: no reading state, just its stars when rated.
 export function PlainRow({ item }: { item: Item }) {
   return (
     <div className="book">

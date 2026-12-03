@@ -5,14 +5,12 @@ import { supabase } from './supabase'
 
 const UNREADABLE = "The AI's answer couldn't be read"
 
-export type AskFields = { kind: 'book' | 'manga' | 'game' | 'vinyl'; title: string; author: string; series?: string; number?: string; language?: string; form?: string }
+export type AskFields = { kind: 'book' | 'manga' | 'vinyl'; title: string; author: string; series?: string; number?: string; language?: string; form?: string }
 
 const line = (label: string, v?: string) => (v?.trim() ? `${label}: ${v.trim()}\n` : '')
 
 export function buildPrompt(f: AskFields): string {
   const rules = 'Use null for anything you did not find. Never invent ISBNs or URLs. Reply with ONLY a JSON array (at most 5 objects) in a ```json fence, nothing else.'
-  if (f.kind === 'game') return `Find this video game:\n${line('Title', f.title)}${line('Studio', f.author)}${line('Platform', f.form)}\n`
-    + `Return objects with: title, studio, platform, year, summary (2–3 sentences), cover (direct image URL, only if you saw it on a page).\n${rules}`
   if (f.kind === 'vinyl') return `Find this vinyl record:\n${line('Title', f.title)}${line('Artist', f.author)}${line('Format', f.form)}\n`
     + `Return objects with: title, artist, format, year, summary (2–3 sentences; no tracklist), cover (direct image URL, only if you saw it on a page).\n${rules}`
   return `Find the edition of this ${f.kind === 'manga' ? 'manga volume' : 'book'}:\n${line('Title', f.title)}${line('Author', f.author)}${line('Series', f.series)}${line('Number', f.number)}`
@@ -36,12 +34,12 @@ const str = (v: unknown) => (typeof v === 'string' && v.trim() && v.trim() !== '
 const url = (v: unknown) => { const s = str(v); return s && /^https?:\/\//i.test(s) ? s.replace(/^http:/i, 'https:') : null }
 
 export function toCandidate(x: Record<string, unknown>): Candidate {
-  const authors = Array.isArray(x.authors) ? x.authors.map(str).filter((a): a is string => !!a) : [str(x.studio) ?? str(x.artist)].filter((a): a is string => !!a)
+  const authors = Array.isArray(x.authors) ? x.authors.map(str).filter((a): a is string => !!a) : [str(x.artist)].filter((a): a is string => !!a)
   const pages = Number(x.pages), isbn = str(x.isbn)?.replace(/[\s-]/g, '') ?? null, year = str(String(x.year ?? ''))
   return {
     title: str(x.title) ?? '', authors, pages: Number.isInteger(pages) && pages > 0 ? pages : null, language: str(x.language),
     cover: url(x.cover), year: year?.slice(0, 4) ?? null, summary: str(x.summary),
-    isbn: isbn && isIsbn(isbn) ? isbn : null, form: str(x.platform) ?? str(x.format), ai: true, verified: false,
+    isbn: isbn && isIsbn(isbn) ? isbn : null, form: str(x.format), ai: true, verified: false,
   }
 }
 
@@ -81,7 +79,7 @@ export async function askAI(f: AskFields): Promise<Candidate[] | LookupError> {
 
 // Find details: the book databases (books/manga) and the AI together, top 5. An AI failure stays silent when a database answered.
 export async function findAll(f: AskFields): Promise<Candidate[] | LookupError> {
-  if (f.kind === 'game' || f.kind === 'vinyl') return askAI(f)
+  if (f.kind === 'vinyl') return askAI(f)
   const [d, a] = await Promise.all([findDetails(f), askAI(f)])
   if (!Array.isArray(d) && !Array.isArray(a)) return d
   // Databases first, so their real data wins wherever an AI answer is the same book.

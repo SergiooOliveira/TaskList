@@ -149,7 +149,7 @@ function MangaList({ series, view, onChoose, onOpen }: { series: ReturnType<type
   </>
 }
 
-// Games and vinyl: owned A–Z on the shelf; the wishlist ticks Bought like books.
+// Vinyl: owned A–Z on the shelf; the wishlist ticks Bought like books.
 function PlainList({ items, view, buying, onBought }: { items: Item[]; view: View; buying: string | null; onBought: (i: Item) => void }) {
   const list = items.filter((i) => i.bought === (view === 'shelf')).sort((a, b) => a.title.localeCompare(b.title))
   return <>

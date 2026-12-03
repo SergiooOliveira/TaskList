@@ -13,7 +13,7 @@ export type Item = {
   category: string | null
   bought: boolean
   created_at: string
-  collection: 'book' | 'manga' | 'game' | 'vinyl' | null
+  collection: 'book' | 'manga' | 'vinyl' | null
   author: string | null
   series: string | null
   form: string | null

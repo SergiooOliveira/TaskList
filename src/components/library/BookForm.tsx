@@ -113,7 +113,7 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
     </div>
   )
   const name = `${initial.id ? 'Edit' : 'Add'} ${k.thing}`
-  // Games and vinyl: free text with suggestions (what's used plus common ones).
+  // Vinyl: free text with suggestions (what's used plus common ones).
   const suggestions = [...forms, ...k.suggest.filter((x) => !forms.some((f) => f.toLowerCase() === x.toLowerCase()))]
   const formField = k.reading ? <TypePicker label="Form" value={v.form} onChange={set('form')} types={forms} />
     : <>{field('form', k.form, { list: 'form-suggestions', autoComplete: 'off' })}<datalist id="form-suggestions">{suggestions.map((f) => <option key={f} value={f} />)}</datalist></>
@@ -129,7 +129,7 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
         {v.cover.trim() ? <img className="cover-preview" src={v.cover.trim()} alt="Cover preview" /> : <span className="cover-preview" aria-hidden="true" />}
         <div className="edit-title">
           {field('title', 'Title')}
-          {/* Find details: Google Books + Open Library + the AI for books & manga; the AI alone for games & vinyl. */}
+          {/* Find details: Google Books + Open Library + the AI for books & manga; the AI alone for vinyl. */}
           <div className="row">
             <button type="button" className="ghost" disabled={!(k.reading ? buildQuery(fields) : v.title.trim()) || finding} aria-busy={finding || undefined} onClick={lookup}>
               {finding ? 'Searching…' : 'Find details'}

@@ -1,7 +1,7 @@
 import type { Kind } from '../../lib/route'
 
 // Background art from library-mockups/{Books,Manga}.html. Sits fixed behind the content.
-// Games and vinyl use the plain black & white theme (.theme-plain): just the background colour, no art.
+// Vinyl uses the plain black & white theme (.theme-plain): just the background colour, no art.
 export const KindArt = ({ kind }: { kind: Kind }) =>
   kind === 'book' ? <NightshadeArt /> : kind === 'manga' ? <HiganbanaArt /> : <div className="lib-art" aria-hidden="true" />
 

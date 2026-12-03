@@ -12,3 +12,4 @@ body:has(.home) { background: #0A0A0A; }
 .home-card svg { width: 40px; height: 40px; margin-bottom: auto; }
 .home-label { font: 500 1.15rem var(--display); }
 .home-line { font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.home-card:last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: auto; } /* an odd card out spans the row */
