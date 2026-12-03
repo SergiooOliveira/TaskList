@@ -152,7 +152,8 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
         <h2>DETAILS</h2>
         <div className="pair">{formField}{k.reading ? field('pages', 'Pages', { inputMode: 'numeric' }) : field('cover', 'Cover URL', { inputMode: 'url' })}</div>
         {field('genres', 'Genres')}
-        {k.reading && <div className="pair">{field('language', 'Language')}{field('cover', 'Cover URL', { inputMode: 'url' })}</div>}
+        {k.reading && <div className="pair"><TypePicker label="Language" value={v.language} onChange={set('language')}
+          types={[...new Set(['English', 'Portuguese', ...library.map((i) => i.language ?? '').filter(Boolean)])]} />{field('cover', 'Cover URL', { inputMode: 'url' })}</div>}
       </section>
       <section>
         <h2>MY COPY</h2>

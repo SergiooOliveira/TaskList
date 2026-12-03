@@ -74,8 +74,9 @@ export async function askAI(f: AskFields): Promise<Candidate[] | LookupError> {
   }
   if (res.status === 404) return { ok: false, reason: "AI lookup isn't set up yet (deploy the ask-ai function)" }
   if (res.status === 403) return { ok: false, reason: "AI lookup isn't allowed for this account (ALLOWED_EMAILS)" }
-  if (res.status === 429) return { ok: false, reason: 'Too many AI requests — wait a minute' }
   const body = await res.json().catch(() => null) as { error?: { message?: string }; candidates?: { content?: { parts?: { text?: string }[] } }[] } | null
+  // Google's text says which limit: per minute, per day, or "limit: 0" (that model isn't on the free tier).
+  if (res.status === 429) return { ok: false, reason: `Too many AI requests — wait a minute${body?.error?.message ? ` (${body.error.message.split('\n')[0].slice(0, 200)})` : ''}` }
   if (!res.ok) return { ok: false, reason: `AI lookup failed (${res.status})${body?.error?.message ? `: ${body.error.message}` : ''}` }
   const items = parseAnswer(body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')
   if (!items) return { ok: false, reason: UNREADABLE }

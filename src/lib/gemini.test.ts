@@ -82,3 +82,8 @@ test('series + number: asks for that volume in that edition, lists the user\'s o
     { title: 'Harry Potter e o Cálice de Fogo', authors: ['J. K. Rowling'], series_number: 4 }])))
   expect((await askAI(f) as gb.Candidate[]).map((c) => c.title)).toEqual(['Harry Potter e o Cálice de Fogo'])
 })
+
+test("a 429 keeps Google's reason, so a daily or free-tier limit is told apart from a per-minute one", async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 429, json: async () => ({ error: { message: 'Quota exceeded for metric: generate_content_free_tier_requests, limit: 0\nmore' } }) } as Response)
+  expect(await askAI(book)).toEqual({ ok: false, reason: 'Too many AI requests — wait a minute (Quota exceeded for metric: generate_content_free_tier_requests, limit: 0)' })
+})
