@@ -45,7 +45,7 @@ it('rejects an unparseable price and a bad picture URL', () => {
   expect(screen.getAllByText('Use a http or https link')).toHaveLength(1)
   expect(onSave).not.toHaveBeenCalled()
 })
-it('disables Save while saving so a double click saves once', async () => {
+it('shows Saving… and disables Save while saving so a double click saves once', async () => {
   let done!: () => void
   const onSave = vi.fn(() => new Promise<void>((r) => (done = r)))
   render(<ItemForm initial={{ url: 'https://x.test/a', title: 'Cam' }} onSave={onSave} onCancel={vi.fn()} />)
@@ -54,8 +54,19 @@ it('disables Save while saving so a double click saves once', async () => {
   fireEvent.click(btn)
   expect(onSave).toHaveBeenCalledTimes(1)
   expect(btn).toBeDisabled()
+  expect(btn).toHaveTextContent('Saving…')
+  expect(btn).toHaveAttribute('aria-busy', 'true')
   done()
   await waitFor(() => expect(btn).toBeEnabled())
+  expect(btn).toHaveTextContent('Save')
+  expect(btn).not.toHaveAttribute('aria-busy')
+})
+it('keeps the form open with the reason when saving fails', async () => {
+  const onSave = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+  render(<ItemForm initial={{ url: 'https://x.test/a', title: 'Cam' }} onSave={onSave} onCancel={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent("You're offline — check your connection.")
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
 it('picks an existing type from the list', () => {
   const onSave = vi.fn()

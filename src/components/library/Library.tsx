@@ -10,6 +10,8 @@ import BookRow, { SeriesRow, WantedBookRow } from './BookRow'
 import { MangaShelfRow, MangaWishCard, sumCents } from './MangaRow'
 import { HiganbanaArt, NightshadeArt } from './themes'
 import { useLibraryData } from './useLibraryData'
+import { LoadError, Skeleton } from '../LoadState'
+import { toast } from '../Toast'
 
 type View = 'shelf' | 'wishlist'
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -23,7 +25,11 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
   useEffect(() => { if (editing) window.scrollTo(0, 0) }, [!!editing]) // the add form starts at its header
   useEffect(() => { try { sessionStorage.setItem('libKind', kind) } catch { /* private mode */ } }, [kind])
 
-  const buy = (it: Item) => updateItem(it.id, boughtPatch(true, todayISO())).then((u) => saveItems([u]), fail)
+  const [buying, setBuying] = useState<string | null>(null) // a double tap must not send two updates
+  const buy = (it: Item) => {
+    setBuying(it.id)
+    updateItem(it.id, boughtPatch(true, todayISO())).then((u) => { saveItems([u]); toast('Marked as bought') }, fail).finally(() => setBuying(null))
+  }
 
   const mine = data?.items.filter((i) => i.collection === kind) ?? []
   const ids = new Set(mine.map((i) => i.id))
@@ -35,7 +41,7 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
   const shown = active ? mine.filter((i) => i.form?.toLowerCase() === active.toLowerCase()) : mine
 
   const hl = (s: string) => <span className="hl">{s}</span>
-  const lede = !data ? '…'
+  const lede = !data ? <Skeleton line />
     : view === 'wishlist' ? <>{hl(plural(wanted.length, kind === 'book' ? 'book' : 'volume'))} wanted, about {hl(formatEuro(sumCents(wanted)))}.</>
     : kind === 'book' ? <>{hl(plural(owned.length, 'book'))} on your shelf, {hl(String(owned.filter((i) => readState(readsOf(i)) === 'reading').length))} being read.</>
     : <>{hl(plural(owned.length, 'volume'))} from {hl(String(groupManga(mine, reads).filter((s) => s.owned.length).length))} series on your shelf.</>
@@ -88,15 +94,12 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
       </div>
       {error && <p role="alert">{error}</p>}
       {failed ? (
-        <div>
-          <p>Couldn't load your library.</p>
-          <button onClick={load}>Try again</button>
-        </div>
-      ) : data && (
+        <LoadError what="your library" error={failed} onRetry={load} />
+      ) : !data ? <Skeleton /> : (
         <div className="lib-list">
           {kind === 'book' && view === 'shelf' && <BookShelf items={shown} reads={reads} onChange={saveRead} onError={fail} onOpen={(name) => setPanel({ kind: 'series', name })} />}
           {kind === 'book' && view === 'wishlist' && <>
-            {shown.filter((i) => !i.bought).map((i) => <WantedBookRow key={i.id} item={i} onBought={buy} />)}
+            {shown.filter((i) => !i.bought).map((i) => <WantedBookRow key={i.id} item={i} busy={buying === i.id} onBought={buy} />)}
             <p className="foot">{wanted.length ? 'Tick Bought and the book moves to your shelf.' : 'Nothing wanted yet.'}</p>
           </>}
           {kind === 'manga' && <MangaList series={groupManga(shown, reads)} view={view} onChoose={(name) => setPanel({ kind: 'volumes', name })} onOpen={(name) => setPanel({ kind: 'manga', name })} />}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { errorText } from '../lib/errorText'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -15,10 +16,10 @@ export default function Login() {
     setMessage('')
     try {
       const { error } = await call()
-      if (error) setMessage(error.message)
+      if (error) setMessage(errorText(error))
       else onOk?.()
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Something went wrong')
+      setMessage(errorText(err))
     } finally {
       setBusy(false)
     }
@@ -38,7 +39,7 @@ export default function Login() {
             Email
             <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <button type="submit" disabled={busy}>Send code</button>
+          <button type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending…' : 'Send code'}</button>
         </form>
       ) : (
         <form className="add form" onSubmit={verify}>
@@ -48,7 +49,7 @@ export default function Login() {
             <input className="code" inputMode="numeric" autoComplete="one-time-code" required autoFocus
               value={token} onChange={(e) => setToken(e.target.value)} />
           </label>
-          <button type="submit" disabled={busy}>Sign in</button>
+          <button type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Signing in…' : 'Sign in'}</button>
           <button type="button" className="link" onClick={() => { setSent(false); setToken(''); setMessage('') }}>
             Use a different email
           </button>

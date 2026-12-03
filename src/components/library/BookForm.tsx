@@ -6,6 +6,8 @@ import { parsePrice } from '../../lib/price'
 import { normalizeUrl } from '../../lib/url'
 import { todayISO, updateRead, type Read } from '../../lib/reads'
 import TypePicker from '../TypePicker'
+import { errorText, failText } from '../../lib/errorText'
+import { toast } from '../Toast'
 
 const LINK_ERR = 'Use a http or https link'
 const text = (v: unknown) => (v == null ? '' : String(v))
@@ -36,13 +38,17 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
   const [own, setOwn] = useState(initial.bought ?? true)
   const [found, setFound] = useState<Candidate[] | LookupError | null>(null)
   const [errs, setErrs] = useState<Record<string, string>>({})
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<false | 'save' | 'delete'>(false)
+  const [finding, setFinding] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [failure, setFailure] = useState('')
   const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }))
 
   const fields = { title: v.title, author: v.author, series: v.series, number: v.number, language: v.language }
-  const find = () => findDetails(fields).then(setFound)
+  const find = () => {
+    setFinding(true)
+    findDetails(fields).then((r) => { setFinding(false); setFound(r) }, () => setFinding(false))
+  }
   const pick = (c: Candidate) => {
     setV((o) => ({ ...o, title: c.title || o.title, author: c.authors.join(', ') || o.author,
       pages: c.pages != null ? String(c.pages) : o.pages, language: c.language ?? o.language, cover: c.cover ?? o.cover,
@@ -87,8 +93,11 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
     })
   }
   const run = (p: () => Promise<unknown>, deleted = false) => {
-    setSaving(true); setFailure('')
-    p().then(() => onSaved(deleted), (x) => { setFailure(x instanceof Error ? x.message : 'Something went wrong.'); setSaving(false) })
+    setSaving(deleted ? 'delete' : 'save'); setFailure('')
+    p().then(() => {
+      toast(deleted ? 'Deleted' : initial.id || own ? 'Saved' : 'Added to wishlist')
+      onSaved(deleted)
+    }, (x) => { toast(failText(deleted ? 'delete' : 'save', x)); setFailure(errorText(x)); setSaving(false) })
   }
 
   const err = (k: string) => errs[k] && <small role="alert">{errs[k]}</small>
@@ -105,13 +114,15 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
       <header className="edit-head">
         <button type="button" className="cancel" onClick={onCancel}>Cancel</button>
         <h1>{name}</h1>
-        <button type="submit" disabled={saving}>Save</button>
+        <button type="submit" disabled={!!saving} aria-busy={saving === 'save' || undefined}>{saving === 'save' ? 'Saving…' : 'Save'}</button>
       </header>
       <div className="edit-top">
         {v.cover.trim() ? <img className="cover-preview" src={v.cover.trim()} alt="Cover preview" /> : <span className="cover-preview" aria-hidden="true" />}
         <div className="edit-title">
           {field('title', 'Title')}
-          <button type="button" className="ghost" disabled={!buildQuery(fields)} onClick={find}>Find details</button>
+          <button type="button" className="ghost" disabled={!buildQuery(fields) || finding} aria-busy={finding || undefined} onClick={find}>
+            {finding ? 'Searching…' : 'Find details'}
+          </button>
         </div>
       </div>
       {found && <BookMatches found={found} onPick={pick} />}
@@ -148,7 +159,8 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
       {initial.id && (confirming ? (
         <div className="row confirm">
           <span>Delete this book?</span>
-          <button type="button" className="danger" disabled={saving} onClick={() => run(() => deleteItem(initial.id!), true)}>Yes</button>
+          <button type="button" className="danger" disabled={!!saving} aria-busy={saving === 'delete' || undefined}
+            onClick={() => run(() => deleteItem(initial.id!), true)}>{saving === 'delete' ? 'Deleting…' : 'Yes'}</button>
           <button type="button" onClick={() => setConfirming(false)}>No</button>
         </div>
       ) : <button type="button" className="danger" onClick={() => setConfirming(true)}>Delete this book</button>)}

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { formatEuro, listItems, type Item } from '../../lib/items'
-import { listReads, type Read } from '../../lib/reads'
+import { useState } from 'react'
+import { formatEuro, type Item } from '../../lib/items'
+import type { Read } from '../../lib/reads'
 import { href, type Kind } from '../../lib/route'
 import { beforeApp, readingStats, spendingStats, years, type Pairs, type Year } from '../../lib/stats'
 import { NightshadeArt } from './themes'
 import { Cover } from './BookRow'
+import { useLibraryData } from './useLibraryData'
+import { LoadError, Skeleton } from '../LoadState'
 
 const num = new Intl.NumberFormat('pt-PT')
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2000, m, 1).toLocaleString('en', { month: 'long' }))
@@ -87,12 +89,8 @@ function Spending({ items, year }: { items: Item[]; year: Year }) {
 const lastKind = (): Kind => { try { return sessionStorage.getItem('libKind') === 'manga' ? 'manga' : 'book' } catch { return 'book' } }
 
 export default function Stats() {
-  const [data, setData] = useState<{ items: Item[]; reads: Read[] } | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { data, failed, load } = useLibraryData()
   const [year, setYear] = useState<Year>('all')
-  useEffect(() => {
-    Promise.all([listItems(), listReads()]).then(([items, reads]) => setData({ items, reads }), () => setFailed(true))
-  }, [])
 
   return (
     <div className="library stats theme-nightshade">
@@ -103,7 +101,7 @@ export default function Stats() {
           <h1>Stats</h1>
         </div>
       </header>
-      {failed ? <p>Couldn’t load your library.</p> : !data ? <p>…</p> : (
+      {failed ? <LoadError what="your stats" error={failed} onRetry={load} /> : !data ? <Skeleton rows={4} /> : (
         <>
           <label className="stat-year">Year{' '}
             <select value={String(year)} onChange={(e) => setYear(e.target.value === 'all' ? 'all' : Number(e.target.value))}>

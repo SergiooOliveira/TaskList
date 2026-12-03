@@ -28,17 +28,18 @@ it('shows a card per collection with its count and link, and signs out', async (
   expect(supabase.auth.signOut).toHaveBeenCalled()
 })
 
-it('shows … while loading, not zeros', () => {
+it('shows placeholders while loading, not zeros', () => {
   vi.mocked(items.listItems).mockReturnValue(new Promise(() => {}))
   render(<Home />)
-  expect(screen.getAllByText('…')).toHaveLength(3)
+  expect(screen.getAllByText('Loading…')).toHaveLength(3)
   expect(screen.queryByText(/0 wanted/)).toBeNull()
 })
 
 it('shows an error with retry when loading fails', async () => {
-  vi.mocked(items.listItems).mockRejectedValueOnce(new Error('x')).mockResolvedValue([])
+  vi.mocked(items.listItems).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue([])
   render(<Home />)
   expect(await screen.findByText("Couldn't load your collections.")).toBeInTheDocument()
+  expect(screen.getByText("You're offline — check your connection.")).toBeInTheDocument()
   expect(screen.queryByText(/wanted/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('0 wanted')).toBeInTheDocument()

@@ -3,6 +3,7 @@ import { formatEuro, type Item } from '../../lib/items'
 import { canStart, finishRead, openRead, readState, startRead, todayISO, type Read } from '../../lib/reads'
 import type { SeriesGroup } from '../../lib/library'
 import { href } from '../../lib/route'
+import { toast } from '../Toast'
 
 // A missing or broken cover shows a thin book outline and the title (drawn by CSS from data-title, so the title text isn't
 // duplicated next to the row's own), so it reads as "no cover", not a broken image.
@@ -41,19 +42,20 @@ export function ReadAction({ item, reads, onChange, onError, stars = true }: Rea
   const [busy, setBusy] = useState(false) // a double tap must not start two reads
   const state = readState(reads)
   const open = openRead(reads)
-  const run = (p: () => Promise<Read>) => {
+  const run = (p: () => Promise<Read>, done: string) => {
     setBusy(true)
-    p().then(onChange, onError).finally(() => setBusy(false))
+    p().then((r) => { onChange(r); toast(done) }, onError).finally(() => setBusy(false))
   }
-  const start = () => canStart(reads) && run(() => startRead(item.id, todayISO()))
+  const start = () => canStart(reads) && run(() => startRead(item.id, todayISO()), 'Started reading')
+  const b = { disabled: busy, 'aria-busy': busy || undefined }
   return open ? (
-    <button className="act on" disabled={busy} onClick={() => run(() => finishRead(open.id, todayISO()))}>Finished</button>
+    <button className="act on" {...b} onClick={() => run(() => finishRead(open.id, todayISO()), 'Finished — nice!')}>{busy ? '…' : 'Finished'}</button>
   ) : state === 'unread' ? (
-    <button className="act" disabled={busy} onClick={start}>Start</button>
+    <button className="act" {...b} onClick={start}>{busy ? '…' : 'Start'}</button>
   ) : stars && item.rating ? (
     <span className="stars" role="img" aria-label={`Rated ${item.rating} out of 5`}>{'★'.repeat(item.rating)}{'☆'.repeat(Math.max(0, 5 - item.rating))}</span>
   ) : (
-    <button className="act" disabled={busy} onClick={start}>Read again</button>
+    <button className="act" {...b} onClick={start}>{busy ? '…' : 'Read again'}</button>
   )
 }
 
@@ -84,7 +86,7 @@ export function WantedBookRow({ item, onBought, busy = false }: { item: Item; on
           {item.store && <span className="store">{item.store}</span>}
         </div>
       </div>
-      <label className="bought"><input type="checkbox" checked={item.bought} disabled={busy} onChange={() => onBought(item)} />Bought</label>
+      <label className="bought"><input type="checkbox" checked={item.bought} disabled={busy} aria-busy={busy || undefined} onChange={() => onBought(item)} />Bought</label>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { parsePrice } from '../lib/price'
 import { normalizeUrl, storeFromUrl } from '../lib/url'
 import type { Item } from '../lib/items'
 import TypePicker from './TypePicker'
+import { errorText } from '../lib/errorText'
 
 export type FormValues = Pick<Item, 'url' | 'title' | 'image_url' | 'store' | 'price_cents' | 'category'>
 const LINK_ERR = 'Use a http or https link'
@@ -19,6 +20,7 @@ export default function ItemForm({ initial, types = [], onSave, onCancel }: {
   const [image, setImage] = useState(initial.image_url ?? '')
   const [category, setCategory] = useState(initial.category ?? '')
   const [saving, setSaving] = useState(false)
+  const [failure, setFailure] = useState('')
   const [errs, setErrs] = useState<Record<string, string>>({})
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current?.showModal(), [])
@@ -37,7 +39,9 @@ export default function ItemForm({ initial, types = [], onSave, onCancel }: {
     if (Object.keys(e2).length || !u || cents === undefined) return
     if (saving) return
     setSaving(true)
+    setFailure('')
     Promise.resolve(onSave({ url: u, title: title.trim(), image_url: img, store: storeFromUrl(u), price_cents: cents, category: category.trim() || null }))
+      .catch((x) => setFailure(errorText(x)))
       .finally(() => setSaving(false)) // re-enable on failure; on success the form unmounts
   }
 
@@ -65,7 +69,8 @@ export default function ItemForm({ initial, types = [], onSave, onCancel }: {
         {field('price', 'Price (€)', price, setPrice)}
         <TypePicker value={category} onChange={setCategory} types={types} />
         {field('image', 'Picture URL', image, setImage)}
-        <button type="submit" disabled={saving}>Save</button>
+        {failure && <p role="alert">{failure}</p>}
+        <button type="submit" disabled={saving} aria-busy={saving || undefined}>{saving ? 'Saving…' : 'Save'}</button>
       </form>
     </dialog>
   )

@@ -6,6 +6,7 @@ import { Cover } from './BookRow'
 import { roman } from './SeriesPanel'
 import { NightshadeArt } from './themes'
 import { useLibraryData } from './useLibraryData'
+import { LoadError, Skeleton } from '../LoadState'
 
 const STATE = { reading: 'Reading', read: 'Read', unread: 'Not started' }
 const shelf: Route = { name: 'library', kind: 'book', view: 'shelf' }
@@ -26,9 +27,9 @@ export default function GenreList({ genre }: { genre: string }) {
         <header>
           <div className="eyebrow">GENRE</div>
           <h1>{genre}</h1>
-          <p className="lede">{data ? <>{hl(`${list.length} book${list.length === 1 ? '' : 's'}`)} you own in this genre, {hl(String(read))} read.</> : '…'}</p>
+          <p className="lede">{data ? <>{hl(`${list.length} book${list.length === 1 ? '' : 's'}`)} you own in this genre, {hl(String(read))} read.</> : <Skeleton line />}</p>
         </header>
-        {failed ? <div><p>Couldn't load your library.</p><button onClick={load}>Try again</button></div> : (
+        {failed ? <LoadError what="your library" error={failed} onRetry={load} /> : !data ? <Skeleton /> : (
           <div className="lib-list">
             {list.map((i) => {
               const manga = i.collection === 'manga'

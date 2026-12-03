@@ -3,10 +3,13 @@ import { addItem, applyPriceCheck, deleteItem, listItems, updateItem, type Item 
 import ItemRow from './ItemRow'
 import { typeColor } from '../lib/typeColor'
 import ItemForm, { type FormValues } from './ItemForm'
+import { errorText, failText } from '../lib/errorText'
+import { LoadError, Skeleton } from './LoadState'
+import { toast } from './Toast'
 
 export default function Wishlist() {
   const [items, setItems] = useState<Item[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadFailed, setLoadFailed] = useState('')
   const [showBought, setShowBought] = useState(false)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
@@ -15,35 +18,41 @@ export default function Wishlist() {
   const opened = useRef(0) // a fresh key per opened form, so ItemForm never keeps another item's values
 
   const load = useCallback(() => {
-    setLoadFailed(false)
-    listItems().then((xs) => setItems(xs.filter((i) => !i.collection)), () => setLoadFailed(true))
+    setLoadFailed('')
+    listItems().then((xs) => setItems(xs.filter((i) => !i.collection)), (e) => setLoadFailed(errorText(e)))
   }, [])
   useEffect(load, [load])
 
-  const fail = (e: unknown) => {
-    setError(e instanceof Error ? e.message : 'Something went wrong.')
+  const fail = (verb: string) => (e: unknown) => {
+    toast(failText(verb, e))
+    setError(errorText(e))
     setTimeout(() => setError(''), 4000)
   }
   const toggle = (it: Item) =>
-    updateItem(it.id, { bought: !it.bought }).then(
-      (u) => setItems((xs) => xs && xs.map((x) => (x.id === u.id ? u : x))),
-      fail,
-    )
+    updateItem(it.id, { bought: !it.bought }).then((u) => {
+      setItems((xs) => xs && xs.map((x) => (x.id === u.id ? u : x)))
+      toast(u.bought ? 'Marked as bought' : 'Marked as not bought')
+    }, fail('save'))
   const remove = (it: Item) =>
-    deleteItem(it.id).then(() => setItems((xs) => xs && xs.filter((x) => x.id !== it.id)), fail)
+    deleteItem(it.id).then(() => {
+      setItems((xs) => xs && xs.filter((x) => x.id !== it.id))
+      toast('Deleted')
+    }, fail('delete'))
 
   const save = (v: FormValues) => {
     const done = (u: Item) => {
       setItems((xs) => (form?.id ? xs && xs.map((x) => (x.id === u.id ? u : x)) : [u, ...(xs ?? [])]))
       setForm(null)
       if (!form?.id) setShowBought(false)
+      toast(form?.id ? 'Saved' : 'Added to wishlist')
     }
     const old = form?.id ? items?.find((x) => x.id === form.id) : undefined
     // A lower price typed by hand keeps the old one, so the row shows the drop; a higher or cleared price drops it.
     const patch = old && v.price_cents !== old.price_cents
       ? { ...v, ...(applyPriceCheck(old, v.price_cents ?? undefined) ?? { previous_price_cents: null }) }
       : v
-    return (form?.id ? updateItem(form.id, patch) : addItem(v)).then(done, fail)
+    // The form stays open and shows the error itself.
+    return (form?.id ? updateItem(form.id, patch) : addItem(v)).then(done, (e) => { toast(failText('save', e)); throw e })
   }
   const q = query.trim().toLowerCase()
   // Types are free text, so "books" and "Books" count as one; the first spelling seen is shown.
@@ -81,14 +90,13 @@ export default function Wishlist() {
       {form && <ItemForm key={form.key} initial={form.initial} types={types} onSave={save} onCancel={() => setForm(null)} />}
       {error && <p role="alert">{error}</p>}
       {loadFailed ? (
-        <div>
-          <p>Couldn't load your list. Try again.</p>
-          <button onClick={load}>Try again</button>
-        </div>
-      ) : shown?.length === 0 ? (
+        <LoadError what="your list" error={loadFailed} onRetry={load} />
+      ) : !shown ? (
+        <Skeleton />
+      ) : shown.length === 0 ? (
         <p>{q ? 'No items match.' : showBought ? 'Nothing bought yet.' : 'Nothing here yet. Tap Add to start.'}</p>
       ) : (
-        shown?.map((it) => (
+        shown.map((it) => (
           <ItemRow key={it.id} item={it} onToggleBought={toggle} onEdit={(i) => setForm({ key: ++opened.current, initial: i, id: i.id })} onDelete={remove} />
         ))
       )}

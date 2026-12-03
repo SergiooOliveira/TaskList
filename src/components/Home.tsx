@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { listItems, type Item } from '../lib/items'
+import { errorText } from '../lib/errorText'
+import { LoadError, Skeleton } from './LoadState'
 import './Home.css'
 
 // Thin-line icons: stroke only, so they stay plain black & white.
@@ -18,14 +20,14 @@ const Card = ({ href, icon, label, line }: { href: string; icon: string; label: 
 
 export default function Home() {
   const [items, setItems] = useState<Item[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState('')
   const load = useCallback(() => {
-    setFailed(false)
-    listItems().then(setItems, () => setFailed(true))
+    setFailed('')
+    listItems().then(setItems, (e) => setFailed(errorText(e)))
   }, [])
   useEffect(load, [load])
   const n = (f: (i: Item) => boolean) => items?.filter(f).length
-  const lib = (c: Item['collection']) => items ? `${n((i) => i.collection === c && i.bought)} owned · ${n((i) => i.collection === c && !i.bought)} wanted` : '…'
+  const lib = (c: Item['collection']) => items ? `${n((i) => i.collection === c && i.bought)} owned · ${n((i) => i.collection === c && !i.bought)} wanted` : <Skeleton line />
   return (
     <div className="home">
       <div className="top">
@@ -33,13 +35,10 @@ export default function Home() {
         <button onClick={() => supabase.auth.signOut()}>Sign out</button>
       </div>
       {failed ? (
-        <div>
-          <p>Couldn't load your collections.</p>
-          <button onClick={load}>Try again</button>
-        </div>
+        <LoadError what="your collections" error={failed} onRetry={load} />
       ) : (
         <nav className="home-grid">
-          <Card href="#/wishlist" icon={HEART} label="Wishlist" line={items ? `${n((i) => !i.collection && !i.bought)} wanted` : '…'} />
+          <Card href="#/wishlist" icon={HEART} label="Wishlist" line={items ? `${n((i) => !i.collection && !i.bought)} wanted` : <Skeleton line />} />
           <Card href="#/library/book/shelf" icon={BOOK} label="Books" line={lib('book')} />
           <Card href="#/library/manga/shelf" icon={VOLUMES} label="Manga" line={lib('manga')} />
           <Card href="#/library/stats" icon={BARS} label="Stats" line="Reading & spending" />

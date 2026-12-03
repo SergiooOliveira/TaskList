@@ -7,6 +7,7 @@ import BookForm from './BookForm'
 import SeriesPanel from './SeriesPanel'
 import { HiganbanaArt, NightshadeArt } from './themes'
 import { useLibraryData } from './useLibraryData'
+import { LoadError, Skeleton } from '../LoadState'
 
 // #/item/<id> (details) and #/item/<id>/edit (full-screen form) for one book or manga volume.
 export default function ItemPage({ id, edit }: { id: string; edit: boolean }) {
@@ -28,8 +29,8 @@ export default function ItemPage({ id, edit }: { id: string; edit: boolean }) {
       {form ? <div className="lib-art" aria-hidden="true" /> : kind === 'book' ? <NightshadeArt /> : <HiganbanaArt />}
       {error && <p role="alert">{error}</p>}
       {failed ? (
-        <div><p>Couldn't load your library.</p><button onClick={load}>Try again</button></div>
-      ) : !data ? null : !item ? (
+        <LoadError what="this book" error={failed} onRetry={load} />
+      ) : !data ? <Skeleton rows={4} /> : !item ? (
         <div className="detail">
           <a className="back" href={href(shelf)}>‹ Library</a>
           <p className="gone">This book isn't in your library anymore.</p>

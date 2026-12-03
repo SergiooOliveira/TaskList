@@ -23,3 +23,31 @@ button, .book, .manga, .vol, .home-card { -webkit-user-select: none; user-select
 .sheet .grip, .sheet-head { touch-action: none; }
 .sheet-foot { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+
+/* Press feedback: anything tappable reacts while held. Rows tint instead of shrinking; the stretched title link
+   (.book .open) is left alone, a transform would move its ::after, so its row tints. Reduced motion: no scale. */
+:where(button, a[href], [role=option], label:has(> input[type=checkbox])) { transition: transform 80ms ease-out, opacity 80ms ease-out, background-color 80ms ease-out; }
+:where(button:not(:disabled), a[href]:not(.open), [role=option], label:has(> input:enabled)):active { opacity: .8; }
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:not(:disabled), a[href]:not(.open), [role=option], label:has(> input:enabled)):active { transform: scale(.97); }
+}
+:is(button.book, a.book, button.manga, .vol, .candidates button):active:not(:disabled), .book:has(> .body .open:active) {
+  transform: none; opacity: 1; background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+button:disabled { opacity: .45; cursor: default; }
+label:has(> input:disabled) { opacity: .45; }
+
+/* Loading placeholders: a subtle pulse, still under reduced motion. */
+.skeleton { display: grid; gap: 10px; }
+.skeleton > i { display: block; height: 48px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); animation: sk-pulse 1s ease-in-out infinite alternate; }
+.skeleton.line { display: inline-grid; width: 9em; max-width: 100%; vertical-align: middle; }
+.skeleton.line > i { height: .8em; }
+@keyframes sk-pulse { to { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .skeleton > i { animation: none; } }
+.load-error { display: grid; justify-items: start; gap: 8px; }
+.load-error p { margin: 0; }
+
+/* Toast: one line at the bottom, clear of the home indicator. Black & white for now. */
+.toast-host { position: fixed; inset: auto 0 max(16px, calc(env(safe-area-inset-bottom) + 12px)); width: auto; height: auto; margin: 0; padding: 0 16px;
+  border: 0; background: none; overflow: visible; display: flex; justify-content: center; pointer-events: none; z-index: 100; }
+.toast { pointer-events: auto; max-width: 360px; padding: 10px 16px; border: 1px solid #FFFFFF; border-radius: 6px; background: #0A0A0A; color: #FFFFFF;
+  font-size: .85rem; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.5); }

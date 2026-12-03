@@ -4,6 +4,7 @@ import { todayISO, type Read } from '../../lib/reads'
 import type { SeriesGroup } from '../../lib/library'
 import BookRow, { WantedBookRow } from './BookRow'
 import Sheet, { SheetHead } from './Sheet'
+import { toast } from '../Toast'
 
 const ROMAN: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
 // shortcut: numbers of 40+ come out as repeated X, fine for book series.
@@ -24,7 +25,7 @@ export default function SeriesPanel({ group, reads, onClose, onChange, onAddToSe
   const [busy, setBusy] = useState<string | null>(null) // a double tap must not send two updates
   const buy = (it: Item) => {
     setBusy(it.id)
-    updateItem(it.id, boughtPatch(true, todayISO())).then((u) => onBought?.(u), (e) => onError?.(e)).finally(() => setBusy(null))
+    updateItem(it.id, boughtPatch(true, todayISO())).then((u) => { onBought?.(u); toast('Marked as bought') }, (e) => onError?.(e)).finally(() => setBusy(null))
   }
   const pages = group.books.reduce((s, b) => s + (b.pages ?? 0), 0)
   return (

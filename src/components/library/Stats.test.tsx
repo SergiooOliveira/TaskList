@@ -51,3 +51,14 @@ it('back link returns to the library kind the user came from', async () => {
   await screen.findByLabelText('Year')
   sessionStorage.clear()
 })
+
+it('a load failure says why and Try again refetches', async () => {
+  vi.mocked(items.listItems).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  render(<Stats />)
+  expect(screen.getByText('Loading…')).toBeInTheDocument()
+  expect(await screen.findByText("Couldn't load your stats.")).toBeInTheDocument()
+  expect(screen.getByText("You're offline — check your connection.")).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByLabelText('Year')).toBeInTheDocument()
+  expect(items.listItems).toHaveBeenCalledTimes(2)
+})

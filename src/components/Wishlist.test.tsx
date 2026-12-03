@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import Wishlist from './Wishlist'
+import { ToastHost } from './Toast'
 import * as items from '../lib/items'
 import type { Item } from '../lib/items'
 
@@ -132,4 +133,29 @@ it('never lists library items', async () => {
   expect(screen.queryByText('Dune')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Bought' }))
   expect(screen.queryByText('Akira')).toBeNull()
+})
+
+it('confirms bought and delete with a toast; Yes reads Deleting… while it runs', async () => {
+  vi.mocked(items.listItems).mockResolvedValue([A])
+  render(<><Wishlist /><ToastHost /></>)
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Bought' }))
+  expect(await screen.findByText('Marked as bought')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Bought' }))
+  let done!: () => void
+  vi.mocked(items.deleteItem).mockReturnValue(new Promise<void>((r) => (done = r)))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
+  expect(screen.getByRole('button', { name: 'Deleting…' })).toHaveAttribute('aria-busy', 'true')
+  done()
+  expect(await screen.findByText('Deleted')).toBeInTheDocument()
+  expect(screen.queryByText('Alpha')).toBeNull()
+})
+
+it('shows placeholders while loading and a retry when loading fails', async () => {
+  vi.mocked(items.listItems).mockRejectedValueOnce(new Error('JWT expired')).mockResolvedValue([A])
+  render(<Wishlist />)
+  expect(screen.getByText('Loading…')).toBeInTheDocument()
+  expect(await screen.findByText('JWT expired')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Alpha')).toBeInTheDocument()
 })

@@ -4,6 +4,7 @@ import { todayISO } from '../../lib/reads'
 import type { MangaSeries } from '../../lib/library'
 import { sumCents } from './MangaRow'
 import Sheet, { SheetHead } from './Sheet'
+import { toast } from '../Toast'
 
 type Props = { series: MangaSeries; onClose: () => void; onMoved: (moved: Item[]) => void; onError?: (e: unknown) => void }
 
@@ -24,7 +25,7 @@ export default function VolumePanel({ series, onClose, onMoved, onError }: Props
     }
     if (moved.length) onMoved(moved)
     setBusy(false)
-    if (moved.length === picked.length) onClose()
+    if (moved.length === picked.length) { toast(`Moved ${moved.length} to shelf`); onClose() } // a partial move toasts the error
   }
 
   const n = wanted.length
@@ -46,8 +47,8 @@ export default function VolumePanel({ series, onClose, onMoved, onError }: Props
         ))}
       </div>
       <div className="sheet-foot">
-        <button type="button" className="primary" disabled={busy || picked.length === 0} onClick={move}>
-          Move {picked.length} to shelf · {formatEuro(sumCents(picked))}
+        <button type="button" className="primary" disabled={busy || picked.length === 0} aria-busy={busy || undefined} onClick={move}>
+          {busy ? 'Moving…' : `Move ${picked.length} to shelf · ${formatEuro(sumCents(picked))}`}
         </button>
       </div>
     </Sheet>

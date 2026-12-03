@@ -4,14 +4,19 @@ import { typeColor } from '../lib/typeColor'
 
 type Props = {
   item: Item
-  onToggleBought: (item: Item) => void
+  onToggleBought: (item: Item) => void | Promise<unknown>
   onEdit: (item: Item) => void
-  onDelete: (item: Item) => void
+  onDelete: (item: Item) => void | Promise<unknown>
 }
 
 export default function ItemRow({ item, onToggleBought, onEdit, onDelete }: Props) {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null) // remembers which URL failed, so a new URL retries
   const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState<'bought' | 'delete' | null>(null) // a double tap must not send two updates
+  const run = (k: 'bought' | 'delete', p: void | Promise<unknown>) => {
+    setBusy(k)
+    Promise.resolve(p).finally(() => setBusy(null))
+  }
   const { price_cents: cur, previous_price_cents: prev } = item
   const dropped = cur !== null && prev !== null && prev > cur
 
@@ -40,12 +45,15 @@ export default function ItemRow({ item, onToggleBought, onEdit, onDelete }: Prop
         {confirming ? (
           <>
             <span>Delete?</span>
-            <button onClick={() => onDelete(item)}>Yes</button>
+            <button disabled={busy === 'delete'} aria-busy={busy === 'delete' || undefined} onClick={() => run('delete', onDelete(item))}>
+              {busy === 'delete' ? 'Deleting…' : 'Yes'}
+            </button>
             <button onClick={() => setConfirming(false)}>No</button>
           </>
         ) : (
           <>
-            <input type="checkbox" className="box" aria-label="Bought" checked={item.bought} onChange={() => onToggleBought(item)} />
+            <input type="checkbox" className="box" aria-label="Bought" checked={item.bought}
+              disabled={busy === 'bought'} aria-busy={busy === 'bought' || undefined} onChange={() => run('bought', onToggleBought(item))} />
             <button aria-label="Edit" onClick={() => onEdit(item)}>✎</button>
             <button aria-label="Delete" onClick={() => setConfirming(true)}>🗑</button>
           </>
