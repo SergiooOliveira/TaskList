@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import BookForm from './BookForm'
 import type * as gb from '../../lib/googleBooks'
 import * as gemini from '../../lib/gemini'
+import type { Item } from '../../lib/items'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 
@@ -45,4 +46,14 @@ test('book: one Find details for databases + AI; a verified AI match has no warn
   type('Title', 'Blue')
   fireEvent.click(screen.getByRole('button', { name: 'Find details' }))
   expect(await screen.findByText('Too many AI requests — wait a minute. Fill in the details yourself.')).toBeInTheDocument()
+})
+
+test('Find details tells the AI which edition: the other books of the series', () => {
+  const find = vi.spyOn(gemini, 'findAll').mockResolvedValue([])
+  const sib = (id: string, title: string, n: number) => ({ id, title, series: 'Harry Potter', series_number: n, language: 'Portuguese', collection: 'book' }) as Item
+  render(<BookForm initial={{ series: 'Harry Potter', series_number: 4, author: 'J. K. Rowling' }} collection="book" forms={['Prose']}
+    library={[sib('b2', 'Harry Potter e a Câmara dos Segredos', 2), sib('b1', 'Harry Potter e a Pedra Filosofal', 1)]} onSaved={vi.fn()} onCancel={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Find details' }))
+  expect(find).toHaveBeenCalledWith(expect.objectContaining({ number: '4',
+    known: ['#1 "Harry Potter e a Pedra Filosofal" (Portuguese)', '#2 "Harry Potter e a Câmara dos Segredos" (Portuguese)'] }))
 })

@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 
 const UNREADABLE = "The AI's answer couldn't be read"
 
-export type AskFields = { kind: 'book' | 'manga' | 'vinyl'; title: string; author: string; series?: string; number?: string; language?: string; form?: string }
+export type AskFields = { kind: 'book' | 'manga' | 'vinyl'; title: string; author: string; series?: string; number?: string; language?: string; known?: string[]; form?: string }
 
 const line = (label: string, v?: string) => (v?.trim() ? `${label}: ${v.trim()}\n` : '')
 
@@ -13,9 +13,15 @@ export function buildPrompt(f: AskFields): string {
   const rules = 'Use null for anything you did not find. Never invent ISBNs or URLs. Reply with ONLY a JSON array (at most 5 objects) in a ```json fence, nothing else.'
   if (f.kind === 'vinyl') return `Find this vinyl record:\n${line('Title', f.title)}${line('Artist', f.author)}${line('Format', f.form)}\n`
     + `Return objects with: title, artist, format, year, summary (2–3 sentences; no tracklist), cover (direct image URL, only if you saw it on a page).\n${rules}`
-  return `Find the edition of this ${f.kind === 'manga' ? 'manga volume' : 'book'}:\n${line('Title', f.title)}${line('Author', f.author)}${line('Series', f.series)}${line('Number', f.number)}`
-    + `${f.language?.trim() ? `Prefer the edition in ${f.language.trim()}.\n` : ''}\n`
-    + 'Return objects with: title, authors (array), pages (number), language (English name), year, isbn (13 digits, only if you saw it on a page), '
+  const what = f.kind === 'manga' ? 'manga volume' : 'book', lang = f.language?.trim(), series = f.series?.trim(), n = f.number?.trim()
+  const head = series && n ? `Find ${what} number ${n} of the series "${series}"${f.author.trim() ? ` by ${f.author.trim()}` : ''}.\n${line('Title (may be partial)', f.title)}`
+    : `Find this ${what}:\n${line('Title', f.title)}${line('Author', f.author)}${line('Series', series)}${line('Number', n)}`
+  // The language and the user's other volumes pin the edition: same translation, same publisher, same naming.
+  const edition = lang ? `It must be the ${lang} edition${/^portug/i.test(lang) ? ' published in Portugal (not Brazil) when one exists' : ''}: `
+    + `give the title exactly as printed on that edition, not the original title or another translation. Results in other languages are wrong.\n` : ''
+  const known = f.known?.length ? `The user already has these books of the series, in the edition to match:\n${f.known.map((k) => `- ${k}\n`).join('')}` : ''
+  return head + edition + known + '\n'
+    + 'Return objects with: title, authors (array), series_number (number), pages (number), language (English name), year, isbn (13 digits, only if you saw it on a page), '
     + "summary (2–3 sentences in the book's language), cover (direct image URL, only if you saw it on a page).\n" + rules
 }
 
@@ -73,7 +79,8 @@ export async function askAI(f: AskFields): Promise<Candidate[] | LookupError> {
   if (!res.ok) return { ok: false, reason: `AI lookup failed (${res.status})${body?.error?.message ? `: ${body.error.message}` : ''}` }
   const items = parseAnswer(body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')
   if (!items) return { ok: false, reason: UNREADABLE }
-  const cs = items.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').map(toCandidate).filter((c) => c.title).slice(0, 5)
+  const cs = items.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').filter((x) => !f.number || x.series_number == null || Number(x.series_number) === Number(f.number)) // the wrong volume is useless
+    .map(toCandidate).filter((c) => c.title).slice(0, 5)
   return f.kind === 'book' || f.kind === 'manga' ? Promise.all(cs.map(verify)) : cs
 }
 

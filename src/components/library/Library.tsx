@@ -54,7 +54,7 @@ export default function Library({ kind, view }: { kind: Kind; view: View }) {
   if (editing) return (
     <div className={theme}>
       <div className="lib-art" aria-hidden="true" />
-      <BookForm initial={editing} collection={kind} forms={allForms} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />
+      <BookForm initial={editing} collection={kind} forms={allForms} library={mine} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />
     </div>
   )
 

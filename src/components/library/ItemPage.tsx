@@ -37,9 +37,9 @@ export default function ItemPage({ id, edit }: { id: string; edit: boolean }) {
           <p className="gone">This book isn't in your library anymore.</p>
         </div>
       ) : adding ? (
-        <BookForm initial={adding} collection={kind} forms={forms(mine)} onCancel={() => setAdding(null)} onSaved={() => { setAdding(null); load() }} />
+        <BookForm initial={adding} collection={kind} forms={forms(mine)} library={mine} onCancel={() => setAdding(null)} onSaved={() => { setAdding(null); load() }} />
       ) : edit ? (
-        <BookForm initial={item} collection={kind} forms={forms(mine)} reads={readsOf(item)} onCancel={() => goBack(self)}
+        <BookForm initial={item} collection={kind} forms={forms(mine)} library={mine} reads={readsOf(item)} onCancel={() => goBack(self)}
           onSaved={(deleted) => { if (deleted) { if (history.length > 2) history.go(-2); else location.replace(href(shelf)) } else { load(); goBack(self) } }} />
       ) : <>
         <BookDetail item={item} reads={readsOf(item)} back={shelf} onSeries={() => setPanel(true)} onChange={saveRead} onError={fail} />

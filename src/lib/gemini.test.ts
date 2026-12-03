@@ -21,7 +21,7 @@ test('parses a fenced JSON answer and posts a grounded request', async () => {
 
 test('prompt asks for the language and forbids invented ISBNs', () => {
   const p = buildPrompt(book)
-  expect(p).toContain('Prefer the edition in Portuguese')
+  expect(p).toContain('It must be the Portuguese edition')
   expect(p).toContain('Never invent ISBNs or URLs')
   expect(buildPrompt({ kind: 'vinyl', title: 'Blue', author: '' })).toContain('artist, format')
   expect(parseAnswer('no json here')).toBeNull()
@@ -65,4 +65,17 @@ test('findAll: databases and AI together, the same book merged, top 5; an AI fai
   expect(r.map((c) => c.title)).toContain('Encantados')
   f.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) } as Response)
   expect(await findAll(book)).toHaveLength(4)
+})
+
+test('series + number: asks for that volume in that edition, lists the user\'s other volumes, drops a wrong volume', async () => {
+  const f = { kind: 'book' as const, title: '', author: 'J. K. Rowling', series: 'Harry Potter', number: '4', language: 'Portuguese',
+    known: ['#1 "Harry Potter e a Pedra Filosofal" (Portuguese)'] }
+  const p = buildPrompt(f)
+  expect(p).toContain('book number 4 of the series "Harry Potter" by J. K. Rowling')
+  expect(p).toContain('Portuguese edition published in Portugal')
+  expect(p).toContain('- #1 "Harry Potter e a Pedra Filosofal" (Portuguese)')
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(fenced([
+    { title: 'Harry Potter e o Prisioneiro de Azkaban', authors: ['J. K. Rowling'], series_number: 3 },
+    { title: 'Harry Potter e o Cálice de Fogo', authors: ['J. K. Rowling'], series_number: 4 }])))
+  expect((await askAI(f) as gb.Candidate[]).map((c) => c.title)).toEqual(['Harry Potter e o Cálice de Fogo'])
 })

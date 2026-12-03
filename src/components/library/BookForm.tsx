@@ -25,11 +25,12 @@ type Props = {
   collection: Kind
   forms: string[]
   reads?: Read[] // the book's reads; the latest one's dates are editable
+  library?: Item[] // the user's items: series siblings tell the AI which edition to find
   onSaved: (deleted: boolean) => void // the caller reloads
   onCancel: () => void
 }
 
-export default function BookForm({ initial, collection, forms, reads = [], onSaved, onCancel }: Props) {
+export default function BookForm({ initial, collection, forms, reads = [], library = [], onSaved, onCancel }: Props) {
   const k = KINDS[collection]
   const latest = latestRead(reads)
   const [v, setV] = useState({
@@ -51,7 +52,10 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
   const fields = { title: v.title, author: v.author, series: v.series, number: v.number, language: v.language }
   const lookup = () => {
     setFinding(true)
-    findAll({ ...fields, kind: collection, form: v.form })
+    const known = library.filter((i) => v.series.trim() && i.series === v.series.trim() && i.id !== initial.id && i.title)
+      .sort((a, b) => (a.series_number ?? 0) - (b.series_number ?? 0)).slice(0, 5)
+      .map((i) => `${i.series_number != null ? `#${i.series_number} ` : ''}"${i.title}"${i.language ? ` (${i.language})` : ''}`)
+    findAll({ ...fields, kind: collection, form: v.form, known })
       .then((r) => { setFinding(false); setFound({ ai: !k.reading, r }) }, () => setFinding(false))
   }
   const pick = (c: Candidate) => {
