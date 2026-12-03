@@ -30,16 +30,9 @@ npm test
 3. Settings > Secrets and variables > Actions > Variables: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (both are public by design).
 4. Push to `main`; the workflow tests, builds and deploys. Then open the URL on your phone and choose Add to Home Screen.
 
-**AI lookup (optional)**
+**Find details**
 
-**Find details** also asks Gemini, with Google Search (books and manga: together with Google Books and Open Library, top 5 merged; vinyl: the AI alone). The key never reaches the app: it lives in the Supabase Edge Function `supabase/functions/ask-ai`, which only answers logged-in users listed in `ALLOWED_EMAILS`.
-1. Create a free API key at https://aistudio.google.com (Get API key), in a Google Cloud project with no billing account. Restrict it to the Gemini API; application restrictions can stay "None".
-2. Install the Supabase CLI (https://supabase.com/docs/guides/cli), then from this folder: `supabase login` and `supabase link --project-ref <your project ref>`.
-3. `supabase secrets set GEMINI_API_KEY=<key> ALLOWED_EMAILS=<your login email>`
-4. `supabase functions deploy ask-ai`
-Until then books still get database results; vinyl says "AI lookup isn't set up yet". Optional secret `GEMINI_MODEL` pins a model (default `gemini-flash-latest`).
-
-Free tier: about 15 requests a minute and a daily cap on searches; Google may use free-tier prompts to improve its products. AI results are tagged "AI"; a book whose ISBN Google Books or Open Library confirms is verified, everything else says "unverified — check before saving".
+Books and manga: Google Books (with the key above) and Open Library, merged and ranked. Vinyl: MusicBrainz, with covers from the Cover Art Archive (free, no key).
 
 **Notion import (one time)**
 1. Optional, for covers: create a public Storage bucket `covers` and upload the images from the Notion export zip.

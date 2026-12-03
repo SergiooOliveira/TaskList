@@ -1,19 +1,8 @@
 # Finding books the search can't find: your options
 
-## Chosen: Gemini free tier (AI Studio)
+## Tried and dropped: Gemini free tier (December 2026)
 
-Option 3 is built, but with Google's Gemini instead of Claude, because it has a free tier with Google Search built in.
-
-- **How it works:** an **Ask AI** button in the add/edit form (next to Find details for books and manga; the only lookup for games and vinyl). It sends title, author/studio/artist, series, number, language and form to `gemini-flash-latest` with Google Search grounding and asks for up to 3 matches as JSON.
-- **Checking:** for books and manga, an ISBN the AI gives is looked up in Google Books and Open Library. If either knows it, their real title, pages and cover are used and the match is verified. Anything else (and every game or record) is tagged "AI · unverified — check before saving".
-- **Setup:** a free key from aistudio.google.com, kept server-side in the Supabase Edge Function `ask-ai` (Google doesn't allow a website restriction on Gemini keys, so it can't ship in the app). Only logged-in emails in `ALLOWED_EMAILS` can use it. See the README, "AI lookup (optional)".
-- **Limits:** about 15 requests a minute (the app says "Too many AI requests — wait a minute"); a daily cap on grounded (search) requests; prompts on the free tier may be used by Google to improve its products, so don't type anything private into the form.
-
-The options below were the original comparison and are kept for reference.
-
-The problem: Google Books doesn't know some books, especially Portuguese editions. When it does find them, the data is often split across results: one has the cover, another has the title.
-
-Tonight's build already does option 1. The other options can be added on top of it, so you don't have to pick just one.
+Find details asked Gemini (with Google Search) through a Supabase Edge Function. It was removed: the free tier's ~15 requests a minute is shared with another project and kept running out, so the AI failed more often than it helped. Find details is back to the free databases (option 1), with better ranking (series titles first, first author only), plus MusicBrainz for vinyl. To bring an AI back later, option 3 (a paid key with a spend limit) avoids the shared free quota.
 
 ## 1. Several free sources merged (built tonight)
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addItem, deleteItem, updateItem, type Item, type NewItem } from '../../lib/items'
-import { buildQuery, type Candidate } from '../../lib/googleBooks'
-import { findAll, type Found } from '../../lib/gemini'
+import { buildQuery, findDetails, type Candidate, type LookupError } from '../../lib/googleBooks'
+import { searchRecords } from '../../lib/musicBrainz'
 import BookMatches from './BookMatches'
 import { parsePrice } from '../../lib/price'
 import { normalizeUrl } from '../../lib/url'
@@ -41,7 +41,7 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
   })
   const [rating, setRating] = useState(initial.rating ?? 0)
   const [own, setOwn] = useState(initial.bought ?? true)
-  const [found, setFound] = useState<{ ai: boolean } & Found | null>(null)
+  const [found, setFound] = useState<Candidate[] | LookupError | null>(null)
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState<false | 'save' | 'delete'>(false)
   const [finding, setFinding] = useState(false)
@@ -52,11 +52,8 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
   const fields = { title: v.title, author: v.author, series: v.series, number: v.number, language: v.language }
   const lookup = () => {
     setFinding(true)
-    const known = library.filter((i) => v.series.trim() && i.series === v.series.trim() && i.id !== initial.id && i.title)
-      .sort((a, b) => (a.series_number ?? 0) - (b.series_number ?? 0)).slice(0, 5)
-      .map((i) => `${i.series_number != null ? `#${i.series_number} ` : ''}"${i.title}"${i.language ? ` (${i.language})` : ''}`)
-    findAll({ ...fields, kind: collection, form: v.form, known })
-      .then((r) => { setFinding(false); setFound({ ai: !k.reading, ...r }) }, () => setFinding(false))
+    ;(k.reading ? findDetails(fields) : searchRecords(v.title, v.author))
+      .then((r) => { setFinding(false); setFound(r) }, () => setFinding(false))
   }
   const pick = (c: Candidate) => {
     setV((o) => ({ ...o, title: c.title || o.title, author: c.authors.join(', ') || o.author,
@@ -133,7 +130,7 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
         {v.cover.trim() ? <img className="cover-preview" src={v.cover.trim()} alt="Cover preview" /> : <span className="cover-preview" aria-hidden="true" />}
         <div className="edit-title">
           {field('title', 'Title')}
-          {/* Find details: Google Books + Open Library + the AI for books & manga; the AI alone for vinyl. */}
+          {/* Find details: Google Books + Open Library for books & manga; MusicBrainz for vinyl. */}
           <div className="row">
             <button type="button" className="ghost" disabled={!(k.reading ? buildQuery(fields) : v.title.trim()) || finding} aria-busy={finding || undefined} onClick={lookup}>
               {finding ? 'Searching…' : 'Find details'}
@@ -141,7 +138,7 @@ export default function BookForm({ initial, collection, forms, reads = [], libra
           </div>
         </div>
       </div>
-      {found && <BookMatches found={found.found} ai={found.ai} aiError={found.aiError} onPick={pick} />}
+      {found && <BookMatches found={found} source={k.reading ? 'the book search' : 'MusicBrainz'} onPick={pick} />}
       <section>
         <h2>{k.reading ? 'BOOK' : k.thing.toUpperCase()}</h2>
         {field('author', k.author)}

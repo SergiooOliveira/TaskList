@@ -3,6 +3,7 @@ import BookForm from './BookForm'
 import * as items from '../../lib/items'
 import * as reads from '../../lib/reads'
 import * as gb from '../../lib/googleBooks'
+import * as mb from '../../lib/musicBrainz'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 vi.mock('../../lib/items', async (orig) => ({ ...(await orig<typeof items>()), addItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn() }))
@@ -240,4 +241,18 @@ test('vinyl form says Artist and Format, suggests formats, and has no reading fi
   expect([...list.querySelectorAll('option')].map((o) => o.value)).toEqual(['LP', '2×LP', '7″', '10″', '12″ single'])
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(items.addItem).toHaveBeenCalledWith(expect.objectContaining({ title: 'Blue', author: 'Joni Mitchell', form: '2×LP', collection: 'vinyl' })))
+})
+
+test('vinyl: Find details searches MusicBrainz and a match fills artist, format and cover', async () => {
+  const s = vi.spyOn(mb, 'searchRecords').mockResolvedValue([{ title: 'Blue', authors: ['Joni Mitchell'], pages: null, language: null,
+    cover: 'https://coverartarchive.org/release/a/front-250', year: '1971', summary: null, isbn: null, form: 'LP' }])
+  setup({ collection: 'vinyl', forms: ['LP'] })
+  type('Title', 'Blue')
+  type('Artist', 'Joni')
+  fireEvent.click(screen.getByRole('button', { name: 'Find details' }))
+  expect(s).toHaveBeenCalledWith('Blue', 'Joni')
+  fireEvent.click(await screen.findByRole('button', { name: /Blue · Joni Mitchell · LP · 1971/ }))
+  expect(screen.getByLabelText('Artist')).toHaveValue('Joni Mitchell')
+  expect(screen.getByLabelText('Format')).toHaveValue('LP')
+  expect(screen.getByLabelText('Cover URL')).toHaveValue('https://coverartarchive.org/release/a/front-250')
 })

@@ -1,7 +1,7 @@
 import { searchOpenLibrary } from './openLibrary'
 
 export type Candidate = { title: string; authors: string[]; pages: number | null; language: string | null; cover: string | null; year: string | null; summary: string | null; isbn: string | null
-  form?: string | null; ai?: boolean; verified?: boolean } // form: vinyl format; ai/verified: from askAI
+  form?: string | null } // form: vinyl format (MusicBrainz)
 
 const LANGS: Record<string, string> = { pt: 'Portuguese', en: 'English', es: 'Spanish', fr: 'French', ja: 'Japanese' }
 
