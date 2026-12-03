@@ -54,7 +54,6 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
     const p = ai ? askAI({ ...fields, kind: collection, form: v.form }) : findDetails(fields)
     p.then((r) => { setFinding(false); setFound({ ai, r }) }, () => setFinding(false))
   }
-  const hasAI = !!import.meta.env.VITE_GEMINI_KEY // no key: no button
   const pick = (c: Candidate) => {
     setV((o) => ({ ...o, title: c.title || o.title, author: c.authors.join(', ') || o.author,
       pages: c.pages != null ? String(c.pages) : o.pages, language: c.language ?? o.language, cover: c.cover ?? o.cover, form: c.form ?? o.form,
@@ -131,14 +130,14 @@ export default function BookForm({ initial, collection, forms, reads = [], onSav
         <div className="edit-title">
           {field('title', 'Title')}
           {/* Find details is Google Books + Open Library: books & manga only. Ask AI (Gemini) covers every kind. */}
-          {(k.reading || hasAI) && <div className="row">
+          <div className="row">
             {k.reading && <button type="button" className="ghost" disabled={!buildQuery(fields) || !!finding} aria-busy={finding === 'find' || undefined} onClick={() => lookup(false)}>
               {finding === 'find' ? 'Searching…' : 'Find details'}
             </button>}
-            {hasAI && <button type="button" className="ghost" disabled={!(v.title.trim() || v.series.trim()) || !!finding} aria-busy={finding === 'ai' || undefined} onClick={() => lookup(true)}>
+            <button type="button" className="ghost" disabled={!(v.title.trim() || v.series.trim()) || !!finding} aria-busy={finding === 'ai' || undefined} onClick={() => lookup(true)}>
               {finding === 'ai' ? 'Asking AI…' : 'Ask AI'}
-            </button>}
-          </div>}
+            </button>
+          </div>
         </div>
       </div>
       {found && <BookMatches found={found.r} ai={found.ai} onPick={pick} />}

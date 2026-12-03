@@ -12,15 +12,7 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
 
-test('Ask AI is hidden without a Gemini key', () => {
-  vi.stubEnv('VITE_GEMINI_KEY', '')
-  setup()
-  expect(screen.getByRole('button', { name: 'Find details' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull()
-})
-
 test('vinyl gets Ask AI instead of Find details; an unverified AI match is tagged and fills the fields', async () => {
-  vi.stubEnv('VITE_GEMINI_KEY', 'g-1')
   let done!: (r: gb.Candidate[]) => void
   const ask = vi.spyOn(gemini, 'askAI').mockReturnValue(new Promise((r) => { done = r }))
   setup({ collection: 'vinyl', forms: ['LP'] })
@@ -39,7 +31,6 @@ test('vinyl gets Ask AI instead of Find details; an unverified AI match is tagge
 })
 
 test('a verified AI match has the AI tag without the warning; an AI failure shows its reason', async () => {
-  vi.stubEnv('VITE_GEMINI_KEY', 'g-1')
   const ask = vi.spyOn(gemini, 'askAI').mockResolvedValue([{ ...cand, ai: true, verified: true }])
   setup()
   type('Title', 'Lend')

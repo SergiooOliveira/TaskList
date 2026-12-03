@@ -1,9 +1,8 @@
 import { isIsbn, mergeCandidates, searchBooks, type Candidate, type LookupError } from './googleBooks'
 import { searchOpenLibrary } from './openLibrary'
 import { errorText } from './errorText'
+import { supabase } from './supabase'
 
-// shortcut: alias Google keeps pointing at the current Flash; pin a version (e.g. gemini-2.5-flash) if it ever misbehaves.
-const MODEL = 'gemini-flash-latest'
 const UNREADABLE = "The AI's answer couldn't be read"
 
 export type AskFields = { kind: 'book' | 'manga' | 'game' | 'vinyl'; title: string; author: string; series?: string; number?: string; language?: string; form?: string }
@@ -57,17 +56,20 @@ export async function verify(c: Candidate): Promise<Candidate> {
 }
 
 export async function askAI(f: AskFields): Promise<Candidate[] | LookupError> {
-  const key = import.meta.env.VITE_GEMINI_KEY
-  if (!key) return { ok: false, reason: "AI lookup isn't set up (VITE_GEMINI_KEY)" }
+  // The Gemini key lives in the ask-ai Edge Function (supabase/functions/ask-ai); we send the user's login token.
   let res: Response
   try {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(key)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: buildPrompt(f) }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }),
+    const { data } = await supabase.auth.getSession()
+    res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ask-ai`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+      body: JSON.stringify({ prompt: buildPrompt(f) }),
     })
   } catch (e) {
     return { ok: false, reason: errorText(e) }
   }
+  if (res.status === 404) return { ok: false, reason: "AI lookup isn't set up yet (deploy the ask-ai function)" }
+  if (res.status === 403) return { ok: false, reason: "AI lookup isn't allowed for this account (ALLOWED_EMAILS)" }
   if (res.status === 429) return { ok: false, reason: 'Too many AI requests — wait a minute' }
   const body = await res.json().catch(() => null) as { error?: { message?: string }; candidates?: { content?: { parts?: { text?: string }[] } }[] } | null
   if (!res.ok) return { ok: false, reason: `AI lookup failed (${res.status})${body?.error?.message ? `: ${body.error.message}` : ''}` }

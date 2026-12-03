@@ -6,8 +6,8 @@ Option 3 is built, but with Google's Gemini instead of Claude, because it has a 
 
 - **How it works:** an **Ask AI** button in the add/edit form (next to Find details for books and manga; the only lookup for games and vinyl). It sends title, author/studio/artist, series, number, language and form to `gemini-flash-latest` with Google Search grounding and asks for up to 3 matches as JSON.
 - **Checking:** for books and manga, an ISBN the AI gives is looked up in Google Books and Open Library. If either knows it, their real title, pages and cover are used and the match is verified. Anything else (and every game or record) is tagged "AI · unverified — check before saving".
-- **Setup:** a free key from aistudio.google.com, stored as the GitHub variable `VITE_GEMINI_KEY` and shipped in the app like the Google Books key. It is protected by a website (HTTP referrer) restriction set in Google Cloud Console, not by a server. See the README, "AI lookup (optional)". No key: no button.
-- **Limits:** about 15 requests a minute (the app says "Too many AI requests — wait a minute"); a daily cap on grounded (search) requests; prompts on the free tier may be used by Google to improve its products, so don't type anything private into the form. A referrer restriction stops other sites, not a determined person copying the key into a script; worst case they use up your free quota (no bill, as there is no billing account).
+- **Setup:** a free key from aistudio.google.com, kept server-side in the Supabase Edge Function `ask-ai` (Google doesn't allow a website restriction on Gemini keys, so it can't ship in the app). Only logged-in emails in `ALLOWED_EMAILS` can use it. See the README, "AI lookup (optional)".
+- **Limits:** about 15 requests a minute (the app says "Too many AI requests — wait a minute"); a daily cap on grounded (search) requests; prompts on the free tier may be used by Google to improve its products, so don't type anything private into the form.
 
 The options below were the original comparison and are kept for reference.
 

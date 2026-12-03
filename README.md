@@ -32,11 +32,12 @@ npm test
 
 **AI lookup (optional)**
 
-An **Ask AI** button (books, manga, games, vinyl) asks Gemini, with Google Search, for the details. It is hidden until the key is set.
-1. Create a free API key at https://aistudio.google.com (Get API key).
-2. Google Cloud Console > APIs & Services > Credentials > that key > Application restrictions: **Websites**, add `https://sergioooliveira.github.io/*` and `http://localhost:*`. Save. (The key ships in the app like the Google Books key; this restriction is what protects it.)
-3. GitHub: Settings > Secrets and variables > Actions > Variables: add `VITE_GEMINI_KEY`. For local use, put it in `.env`.
-4. Push to `main` (or re-run the deploy workflow).
+An **Ask AI** button (books, manga, games, vinyl) asks Gemini, with Google Search, for the details. The key never reaches the app: it lives in the Supabase Edge Function `supabase/functions/ask-ai`, which only answers logged-in users listed in `ALLOWED_EMAILS`.
+1. Create a free API key at https://aistudio.google.com (Get API key), in a Google Cloud project with no billing account. Restrict it to the Gemini API; application restrictions can stay "None".
+2. Install the Supabase CLI (https://supabase.com/docs/guides/cli), then from this folder: `supabase login` and `supabase link --project-ref <your project ref>`.
+3. `supabase secrets set GEMINI_API_KEY=<key> ALLOWED_EMAILS=<your login email>`
+4. `supabase functions deploy ask-ai`
+Until then the button answers "AI lookup isn't set up yet". Optional secret `GEMINI_MODEL` pins a model (default `gemini-flash-latest`).
 
 Free tier: about 15 requests a minute and a daily cap on searches; Google may use free-tier prompts to improve its products. AI results are tagged "AI"; a book whose ISBN Google Books or Open Library confirms is verified, everything else says "unverified — check before saving".
 
