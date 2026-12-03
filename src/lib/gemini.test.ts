@@ -87,3 +87,10 @@ test("a 429 keeps Google's reason, so a daily or free-tier limit is told apart f
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 429, json: async () => ({ error: { message: 'Quota exceeded for metric: generate_content_free_tier_requests, limit: 0\nmore' } }) } as Response)
   expect(await askAI(book)).toEqual({ ok: false, reason: 'Too many AI requests — wait a minute (Quota exceeded for metric: generate_content_free_tier_requests, limit: 0)' })
 })
+
+test("a 404 from Google names the model problem; Supabase's own 404 says the function is missing", async () => {
+  const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 404, json: async () => ({ error: { code: 404, message: 'models/gemini-x is not found for API version v1beta' } }) } as Response)
+  expect(await askAI(book)).toEqual({ ok: false, reason: "The AI model wasn't found — check GEMINI_MODEL (models/gemini-x is not found for API version v1beta)" })
+  f.mockResolvedValue({ ok: false, status: 404, json: async () => ({ code: 'NOT_FOUND', message: 'Requested function was not found' }) } as Response)
+  expect(await askAI(book)).toEqual({ ok: false, reason: "AI lookup isn't set up yet (deploy the ask-ai function)" })
+})
