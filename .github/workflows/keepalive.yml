@@ -10,10 +10,10 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Read one row through the REST API
+      - name: Run a query through the REST API
         env:
           URL: ${{ vars.VITE_SUPABASE_URL }}
           KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-        # RLS returns no rows to the anon key, but the query still runs in Postgres. A failure emails you.
+        # public.ping() (migration 0006) returns 1 and reads no data. A failure emails you.
         run: |
-          curl --fail-with-body -sS "$URL/rest/v1/items?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY"
+          curl --fail-with-body -sS -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}'

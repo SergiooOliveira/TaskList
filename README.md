@@ -20,6 +20,7 @@ npm test
    Existing project: run `supabase/migrations/0003_library.sql` in the SQL editor before pushing this version (0001 and 0002 first if you have not run them).
    Then run `supabase/migrations/0004_summary.sql` (adds the book summary column) before pushing the book-details version.
    Then run `supabase/migrations/0005_vinyl.sql` (allows the vinyl collection and moves matching wishlist items into it) before pushing the vinyl version.
+   Then run `supabase/migrations/0006_ping.sql` (a harmless `ping()` the "Keep Supabase awake" workflow calls every 3 days, so the free project is never paused for inactivity).
 2. Under Authentication > URL Configuration, set the Site URL to your GitHub Pages URL and add `http://localhost:5173/TaskList/` and the Pages URL to the redirect URLs.
 3. Sign-in is by emailed code. Set up custom SMTP (Authentication > Emails > SMTP Settings), then make the Magic Link template body show only the code: `<p>Your sign-in code: <strong>{{ .Token }}</strong></p>`.
 4. Optional, for a personal app: Authentication > Sign In / Providers > turn off "Allow new users to sign up" once your own account exists.
